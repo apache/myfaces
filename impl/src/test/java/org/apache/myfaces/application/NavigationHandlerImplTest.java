@@ -37,6 +37,7 @@ import javax.faces.application.NavigationCase;
 import org.apache.myfaces.config.RuntimeConfig;
 import org.apache.myfaces.config.element.NavigationRule;
 import org.apache.myfaces.config.impl.FacesConfigUnmarshallerImpl;
+import org.apache.myfaces.flow.FlowHandlerImpl;
 import org.apache.myfaces.test.base.junit.AbstractJsfTestCase;
 import org.junit.Assert;
 import org.junit.Test;
@@ -706,6 +707,34 @@ public class NavigationHandlerImplTest extends AbstractJsfTestCase
         nc = nh.getNavigationCase(facesContext, null, "go");
 
         Assert.assertEquals("/b.jsp", nc.getToViewId(facesContext));
+    }
+
+    /**
+     * MYFACES-4786: a void action method yields a null outcome. A navigation case with
+     * from-action + if (and no from-outcome) matches it, and when that case is a redirect
+     * the target flow calculation must not fail with "id is null".
+     */
+    @Test
+    public void testHandleNullOutcomeWithFromActionIfAndRedirect() throws Exception
+    {
+        loadTextFacesConfig("null-outcome-redirect-rules-config.xml");
+
+        // use the real FlowHandler, the mock one does not validate its arguments
+        application.setFlowHandler(new FlowHandlerImpl());
+
+        externalContext.getRequestMap().put("test", new TestBean());
+
+        facesContext.getViewRoot().setViewId("/a.jsp");
+
+        final NavigationHandlerImpl nh = new NavigationHandlerImpl();
+
+        NavigationCase nc = nh.getNavigationCase(facesContext, "#{test.go}", null);
+        Assert.assertNotNull(nc);
+        Assert.assertEquals("/b.jsp", nc.getToViewId(facesContext));
+        Assert.assertTrue(nc.isRedirect());
+
+        nh.handleNavigation(facesContext, "#{test.go}", null);
+        Assert.assertTrue(facesContext.getResponseComplete());
     }
     
 }
