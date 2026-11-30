@@ -492,6 +492,11 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
     private Flow calculateTargetFlow(FacesContext facesContext, String outcome, 
         FlowHandler flowHandler, List<Flow> activeFlows, String toFlowDocumentId)
     {
+        // MYFACES-4786: a null outcome (e.g. void action method) can never identify a flow
+        if (outcome == null)
+        {
+            return null;
+        }
         Flow targetFlow = null;
         if (toFlowDocumentId != null)
         {
