@@ -319,7 +319,7 @@ public class AjaxScriptBuilder
         }
 
         builder.append(QUOTE);
-        builder.append(name);
+        builder.append(JavascriptUtils.encodeString(name));
         builder.append(QUOTE);
 
         builder.append(COLON);
@@ -331,7 +331,7 @@ public class AjaxScriptBuilder
         else if (quoteValue)
         {
             builder.append(QUOTE);
-            builder.append(value);
+            builder.append(JavascriptUtils.encodeString(value.toString()));
             builder.append(QUOTE);
         }
         else

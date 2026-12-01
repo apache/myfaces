@@ -217,7 +217,16 @@ public final class JavascriptUtils
                 case '\'' : app = "\\'";  break;
                 case '\n' : app = "\\n";  break;
                 case '\r' : app = "\\r";  break;
+                case '<' : app = "\\u003c";  break;
+                case '>' : app = "\\u003e";  break;
+                case '&' : app = "\\u0026";  break;
+                case '\u2028' : app = "\\u2028";  break;
+                case '\u2029' : app = "\\u2029";  break;
                 default:
+                    if (c < 0x20 || c == 0x7f)
+                    {
+                        app = String.format("\\u%04x", (int) c);
+                    }
             }
             if (app != null)
             {
