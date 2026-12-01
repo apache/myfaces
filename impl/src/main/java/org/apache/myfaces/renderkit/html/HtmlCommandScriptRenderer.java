@@ -432,11 +432,11 @@ public class HtmlCommandScriptRenderer extends HtmlRenderer
         //ANS: Both name and value should be quoted
         paramBuffer.setLength(0);
         paramBuffer.append('\'');
-        paramBuffer.append(paramName);
+        paramBuffer.append(JavascriptUtils.encodeString(paramName));
         paramBuffer.append("\':\'");
         if (paramValue != null)
         {
-            paramBuffer.append(paramValue.toString());
+            paramBuffer.append(JavascriptUtils.encodeString(paramValue.toString()));
         }
         paramBuffer.append('\'');
         parameterList.add(paramBuffer.toString());
