@@ -19,6 +19,9 @@
 package org.apache.myfaces.config.impl.element.facelets;
 
 import java.io.Serializable;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import org.apache.myfaces.config.element.facelets.FaceletSourceTag;
 
 /**
@@ -27,6 +30,7 @@ import org.apache.myfaces.config.element.facelets.FaceletSourceTag;
 public class FaceletSourceTagImpl extends FaceletSourceTag implements Serializable
 {
     private String source;
+    private Set<String> requiredAttributes;
 
     public FaceletSourceTagImpl()
     {
@@ -46,5 +50,20 @@ public class FaceletSourceTagImpl extends FaceletSourceTag implements Serializab
     public void setSource(String source)
     {
         this.source = source;
+    }
+
+    @Override
+    public Set<String> getRequiredAttributes()
+    {
+        return requiredAttributes == null ? Collections.emptySet() : requiredAttributes;
+    }
+
+    public void addRequiredAttribute(String name)
+    {
+        if (requiredAttributes == null)
+        {
+            requiredAttributes = new LinkedHashSet<>();
+        }
+        requiredAttributes.add(name);
     }
 }

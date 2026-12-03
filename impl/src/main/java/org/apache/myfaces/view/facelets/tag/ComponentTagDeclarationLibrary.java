@@ -263,6 +263,11 @@ public class ComponentTagDeclarationLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
+                // keep the original exception (e.g. a TagException of a nested tag)
+                if (e.getCause() instanceof FaceletException faceletException)
+                {
+                    throw faceletException;
+                }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
             catch (Exception e)

@@ -38,6 +38,7 @@ import jakarta.faces.view.facelets.TagConfig;
 import jakarta.faces.view.facelets.TagHandler;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.util.Set;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import org.apache.myfaces.config.element.facelets.FaceletBehaviorTag;
@@ -327,9 +328,14 @@ public final class TagLibraryConfig
 
         public void putUserTag(String name, URL source)
         {
+            putUserTag(name, source, null);
+        }
+
+        public void putUserTag(String name, URL source, Set<String> requiredAttributes)
+        {
             Assert.notNull(name, "name");
             Assert.notNull(source, "source");
-            this.addUserTag(name, source);
+            this.addUserTag(name, source, requiredAttributes);
         }
 
         public void putFunction(String name, Method method)
@@ -475,7 +481,7 @@ public final class TagLibraryConfig
                 else if (ft.isSourceTag())
                 {
                     FaceletSourceTag tag = (FaceletSourceTag) ft.getTagDefinition();
-                    impl.putUserTag(ft.getName(), new URL(tag.getSource()));
+                    impl.putUserTag(ft.getName(), new URL(tag.getSource()), tag.getRequiredAttributes());
                 }
                 else if (ft.isConverterTag())
                 {

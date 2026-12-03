@@ -22,8 +22,11 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.URL;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.el.ELException;
 import jakarta.faces.FacesException;
@@ -293,6 +296,25 @@ public abstract class AbstractTagLibrary implements TagLibrary
      */
     protected final void addUserTag(String name, URL source)
     {
+        addUserTag(name, source, null);
+    }
+
+    /**
+     * Add a UserTagHandler specified a the URL source.
+     *
+     * See UserTagHandler
+     * @param name
+     *            name to use, "foo" would be &lt;my:foo /&gt;
+     * @param source
+     *            source where the Facelet (Tag) source is
+     * @param requiredAttributes
+     *            names of the attributes declared as required in the tag library, may be null
+     */
+    protected final void addUserTag(String name, URL source, Set<String> requiredAttributes)
+    {
+        Set<String> required = requiredAttributes == null || requiredAttributes.isEmpty()
+                ? Collections.emptySet()
+                : Collections.unmodifiableSet(new LinkedHashSet<>(requiredAttributes));
         if (_strictJsf2FaceletsCompatibility == null)
         {
             MyfacesConfig config = MyfacesConfig.getCurrentInstance(FacesContext.getCurrentInstance());
@@ -301,11 +323,11 @@ public abstract class AbstractTagLibrary implements TagLibrary
         }
         if (Boolean.TRUE.equals(_strictJsf2FaceletsCompatibility))
         {
-            _factories.put(name, new LegacyUserTagFactory(source));
+            _factories.put(name, new LegacyUserTagFactory(source, required));
         }
         else
         {
-            _factories.put(name, new UserTagFactory(source));
+            _factories.put(name, new UserTagFactory(source, required));
         }
     }
 
@@ -508,32 +530,36 @@ public abstract class AbstractTagLibrary implements TagLibrary
     private static class UserTagFactory implements TagHandlerFactory
     {
         protected final URL location;
+        protected final Set<String> requiredAttributes;
 
-        public UserTagFactory(URL location)
+        public UserTagFactory(URL location, Set<String> requiredAttributes)
         {
             this.location = location;
+            this.requiredAttributes = requiredAttributes;
         }
 
         @Override
         public TagHandler createHandler(TagConfig cfg) throws FacesException, ELException
         {
-            return new UserTagHandler(cfg, this.location);
+            return new UserTagHandler(cfg, this.location, this.requiredAttributes);
         }
     }
     
     private static class LegacyUserTagFactory implements TagHandlerFactory
     {
         protected final URL location;
+        protected final Set<String> requiredAttributes;
 
-        public LegacyUserTagFactory(URL location)
+        public LegacyUserTagFactory(URL location, Set<String> requiredAttributes)
         {
             this.location = location;
+            this.requiredAttributes = requiredAttributes;
         }
 
         @Override
         public TagHandler createHandler(TagConfig cfg) throws FacesException, ELException
         {
-            return new LegacyUserTagHandler(cfg, this.location);
+            return new LegacyUserTagHandler(cfg, this.location, this.requiredAttributes);
         }
     }
 
@@ -596,6 +622,11 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
+                // keep the original exception (e.g. a TagException of a nested tag)
+                if (e.getCause() instanceof FaceletException faceletException)
+                {
+                    throw faceletException;
+                }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
             catch (Exception e)
@@ -669,6 +700,11 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
+                // keep the original exception (e.g. a TagException of a nested tag)
+                if (e.getCause() instanceof FaceletException faceletException)
+                {
+                    throw faceletException;
+                }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
             catch (Exception e)
@@ -710,6 +746,11 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
+                // keep the original exception (e.g. a TagException of a nested tag)
+                if (e.getCause() instanceof FaceletException faceletException)
+                {
+                    throw faceletException;
+                }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
             catch (Exception e)
@@ -805,6 +846,11 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
+                // keep the original exception (e.g. a TagException of a nested tag)
+                if (e.getCause() instanceof FaceletException faceletException)
+                {
+                    throw faceletException;
+                }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
             catch (Exception e)

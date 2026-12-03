@@ -19,6 +19,8 @@
 package org.apache.myfaces.config.element.facelets;
 
 import java.io.Serializable;
+import java.util.Collections;
+import java.util.Set;
 
 /**
  *
@@ -26,4 +28,12 @@ import java.io.Serializable;
 public abstract class FaceletSourceTag extends FaceletTagDefinition implements Serializable
 {
     public abstract String getSource();
+
+    /**
+     * @return the names of the attributes declared with {@code <required>true</required>} for this tag file
+     */
+    public Set<String> getRequiredAttributes()
+    {
+        return Collections.emptySet();
+    }
 }

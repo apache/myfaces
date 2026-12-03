@@ -22,8 +22,10 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URL;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.el.ELException;
 import jakarta.el.ValueExpression;
@@ -67,7 +69,23 @@ final class LegacyUserTagHandler extends TagHandler implements TemplateClient, C
 
     public LegacyUserTagHandler(TagConfig config, URL location)
     {
+        this(config, location, Collections.emptySet());
+    }
+
+    public LegacyUserTagHandler(TagConfig config, URL location, Set<String> requiredAttributes)
+    {
         super(config);
+
+        // Spec 1904: an attribute declared as required in the tag library must be supplied,
+        // in every project stage
+        if (requiredAttributes != null)
+        {
+            for (String requiredAttribute : requiredAttributes)
+            {
+                getRequiredAttribute(requiredAttribute);
+            }
+        }
+
         this._vars = this.tag.getAttributes().getAll();
         this._location = location;
         

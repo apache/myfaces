@@ -32,7 +32,6 @@ import jakarta.el.ELException;
 import jakarta.el.ValueExpression;
 import jakarta.el.VariableMapper;
 import jakarta.faces.FacesException;
-import jakarta.faces.application.ProjectStage;
 import jakarta.faces.application.Resource;
 import jakarta.faces.component.ActionSource;
 import jakarta.faces.component.EditableValueHolder;
@@ -135,38 +134,29 @@ public class CompositeComponentResourceTagHandler extends ComponentHandler
             }
         }
         
-        // Check required attributes if the app is not on production stage. 
+        // Check required attributes. Spec 1904: this is enforced in every project stage.
         // Unfortunately, we can't check it on constructor because we need to call
         // ViewDeclarationLanguage.getComponentMetadata() and on that point it is possible to not
         // have a viewId.
-        if (!facesContext.isProjectStage(ProjectStage.Production))
+        BeanInfo beanInfo = (BeanInfo) component.getAttributes().get(UIComponent.BEANINFO_KEY);
+        for (PropertyDescriptor propertyDescriptor : beanInfo.getPropertyDescriptors())
         {
-            BeanInfo beanInfo = (BeanInfo) component.getAttributes().get(UIComponent.BEANINFO_KEY);
-            for (PropertyDescriptor propertyDescriptor : beanInfo.getPropertyDescriptors())
+            ValueExpression ve = (ValueExpression) propertyDescriptor.getValue("required");
+            if (ve != null)
             {
-                ValueExpression ve = (ValueExpression) propertyDescriptor.getValue("required");
-                if (ve != null)
+                Object value = ve.getValue(facesContext.getELContext());
+                boolean required = value instanceof Boolean b
+                        ? b
+                        : value != null && Boolean.parseBoolean(value.toString());
+
+                if (required)
                 {
-                    Object value = ve.getValue (facesContext.getELContext());
-                    Boolean required;
-                    if (value instanceof Boolean boolean1)
-                    {
-                        required = boolean1;
-                    }
-                    else
-                    {
-                        required = Boolean.valueOf(value.toString());
-                    } 
+                    Object attrValue = this.tag.getAttributes().get (propertyDescriptor.getName());
                     
-                    if (required != null && required)
+                    if (attrValue == null)
                     {
-                        Object attrValue = this.tag.getAttributes().get (propertyDescriptor.getName());
-                        
-                        if (attrValue == null)
-                        {
-                            throw new TagException(this.tag, "Attribute '" + propertyDescriptor.getName()
-                                                             + "' is required");
-                        }
+                        throw new TagException(this.tag, "Attribute '" + propertyDescriptor.getName()
+                                                         + "' is required");
                     }
                 }
             }

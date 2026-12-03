@@ -166,7 +166,11 @@ public class TagLibraryConfigUnmarshallerImpl
         private String functionClass;
         private String functionSignature;
         private String resourceId;
-       
+        private FaceletSourceTagImpl sourceTag;
+        private boolean inAttribute;
+        private String attributeName;
+        private boolean attributeRequired;
+
         public LibraryHandler(URL source)
         {
             this.source = source;
@@ -362,8 +366,34 @@ public class TagLibraryConfigUnmarshallerImpl
                     {
                         String path = this.captureBuffer();
                         URL url = new URL(this.source, path);
-                        getLibraryImpl().addTag(new FaceletTagImpl(this.tagName,
-                            new FaceletSourceTagImpl(url.toString())));
+                        this.sourceTag = new FaceletSourceTagImpl(url.toString());
+                        getLibraryImpl().addTag(new FaceletTagImpl(this.tagName, this.sourceTag));
+                    }
+                    else if ("name".equals(qName))
+                    {
+                        if (this.inAttribute)
+                        {
+                            this.attributeName = this.captureBufferEmptyNull();
+                        }
+                    }
+                    else if ("required".equals(qName))
+                    {
+                        if (this.inAttribute)
+                        {
+                            this.attributeRequired = Boolean.parseBoolean(this.captureBufferEmptyNull());
+                        }
+                    }
+                    else if ("attribute".equals(qName))
+                    {
+                        // Spec 1904: remember required attributes of tag files, they are enforced by
+                        // the UserTagHandler
+                        if (this.sourceTag != null && this.attributeRequired && this.attributeName != null)
+                        {
+                            this.sourceTag.addRequiredAttribute(this.attributeName);
+                        }
+                        this.inAttribute = false;
+                        this.attributeName = null;
+                        this.attributeRequired = false;
                     }
                     else if ("function-signature".equals(qName))
                     {
@@ -430,6 +460,13 @@ public class TagLibraryConfigUnmarshallerImpl
                 this.componentType = null;
                 this.rendererType = null;
                 this.tagName = null;
+                this.sourceTag = null;
+            }
+            else if ("attribute".equals(qName))
+            {
+                this.inAttribute = true;
+                this.attributeName = null;
+                this.attributeRequired = false;
             }
             else if ("function".equals(qName))
             {
