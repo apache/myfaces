@@ -49,6 +49,7 @@ import jakarta.faces.context.ResponseWriter;
 import jakarta.faces.convert.Converter;
 import jakarta.faces.convert.ConverterException;
 import jakarta.faces.model.SelectItem;
+import jakarta.faces.view.facelets.FacetHandler;
 import org.apache.myfaces.core.api.shared.ComponentUtils;
 import org.apache.myfaces.core.api.shared.SelectItemsIterator;
 import org.apache.myfaces.core.api.shared.SharedRendererUtils;
@@ -56,6 +57,7 @@ import org.apache.myfaces.core.api.shared.SharedRendererUtils;
 import org.apache.myfaces.util.lang.HashMapUtils;
 import org.apache.myfaces.core.api.shared.lang.Assert;
 import org.apache.myfaces.renderkit.html.util.ComponentAttrs;
+import org.apache.myfaces.renderkit.html.util.HTML;
 
 public final class RendererUtils
 {
@@ -936,14 +938,15 @@ public final class RendererUtils
             return;
         }
 
-        renderPassthroughAttributes(context, facet);
-        //RendererUtils.renderChild(facesContext, facet);
+        // Writes the pass through attributes of the f:facet tag on the element which the caller started around
+        // the facet. The pass through attributes of the facet component itself are rendered by the facet component.
+        renderPassthroughAttributes(context, FacetHandler.getPassThroughAttributes(facet));
         facet.encodeAll(context);
     }
 
-    public static void renderPassthroughAttributes(FacesContext context, UIComponent component) throws IOException
+    public static void renderPassthroughAttributes(FacesContext context, Map<String, Object> passthroughAttributes)
+            throws IOException
     {
-        Map<String, Object> passthroughAttributes = component.getPassThroughAttributes(false);
         if (passthroughAttributes != null && !passthroughAttributes.isEmpty())
         {
             ResponseWriter writer = context.getResponseWriter();
@@ -967,7 +970,13 @@ public final class RendererUtils
                     }
                     if (value != null)
                     {
-                        writer.writeAttribute(attribute.getKey(), value, null);
+                        String name = attribute.getKey();
+                        if (HTML.STYLE_CLASS_ATTR.equals(name))
+                        {
+                            // There is no component which maps styleClass to class around a facet
+                            name = HTML.CLASS_ATTR;
+                        }
+                        writer.writeAttribute(name, value, null);
                     }
                 }
             }

@@ -18,10 +18,47 @@
  */
 package jakarta.faces.view.facelets;
 
+import java.util.Collections;
+import java.util.Map;
+
+import jakarta.faces.component.TransientStateHelper;
+import jakarta.faces.component.UIComponent;
+
 /**
  * @since 2.0
  */
 public interface FacetHandler
 {
+    /**
+     * The key under which the runtime stores the pass through attributes of the <code>&lt;f:facet&gt;</code> tag
+     * as a <code>Map</code> in the {@link TransientStateHelper} of the facet component. The keys and values of this
+     * <code>Map</code> are the same as in {@link UIComponent#getPassThroughAttributes()}.
+     *
+     * @since 5.0
+     */
+    String PASS_THROUGH_ATTRIBUTES_KEY = "jakarta.faces.FACET_PASSTHROUGH_ATTRIBUTES";
+
+    /**
+     * Returns the pass through attributes of the <code>&lt;f:facet&gt;</code> tag which created the given facet
+     * component. These are not the pass through attributes of the facet component itself. A renderer writes them on
+     * the element which it starts around the facet, not on the markup of the facet component.
+     *
+     * @param facet the facet component
+     * @return an unmodifiable <code>Map</code> of the pass through attributes stored under
+     *         {@link #PASS_THROUGH_ATTRIBUTES_KEY}, or an empty <code>Map</code> if there are none.
+     * @throws NullPointerException if <code>facet</code> is <code>null</code>
+     *
+     * @since 5.0
+     */
+    @SuppressWarnings("unchecked")
+    static Map<String, Object> getPassThroughAttributes(UIComponent facet)
+    {
+        TransientStateHelper helper = facet.getTransientStateHelper(false);
+        Object attributes = helper != null ? helper.getTransient(PASS_THROUGH_ATTRIBUTES_KEY) : null;
+        return attributes != null
+                ? Collections.unmodifiableMap((Map<String, Object>) attributes)
+                : Collections.emptyMap();
+    }
+
     public String getFacetName(FaceletContext ctx);
 }

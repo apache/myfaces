@@ -19,6 +19,8 @@
 package org.apache.myfaces.view.facelets.tag.faces.core;
 
 import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import jakarta.el.ELException;
@@ -51,7 +53,6 @@ public final class FacetHandler extends TagHandler
 {
 
     public static final String KEY = "facelets.FACET_NAME";
-    public static final String FACET_HAS_PASSTHROUGH_ATTRIBUTES = "facelets.FACET_HAS_PASSTHROUGH_ATTRIBUTES";
 
     protected final TagAttribute name;
 
@@ -83,21 +84,20 @@ public final class FacetHandler extends TagHandler
         {
             this.nextHandler.apply(ctx, parent);
 
-            UIComponent child = parent.getFacets().get(facetName);
-            if (child == null && hasPassthroughAttributes(tag))
+            // The pass through attributes of the f:facet tag belong to the tag, not to the facet component.
+            // They are kept apart in the transient state of the facet component, so that the renderer of the parent
+            // can write them on the element which it starts around the facet, see spec issue #2032.
+            Map<String, Object> passThroughAttributes = getPassThroughAttributes(ctx, tag);
+            if (!passThroughAttributes.isEmpty())
             {
-                child = ctx.getFacesContext().getApplication().createComponent(UIPanel.COMPONENT_TYPE);
-                parent.getFacets().put(facetName, child);
-            }
-
-            if (child != null)
-            {
-                copyPassthroughAttributes(ctx, child, tag);
-                Map<String, Object> passThroughAttributes = child.getPassThroughAttributes(false);
-                if (passThroughAttributes != null && !passThroughAttributes.isEmpty())
+                UIComponent child = parent.getFacets().get(facetName);
+                if (child == null)
                 {
-                    child.getTransientStateHelper().putTransient(FACET_HAS_PASSTHROUGH_ATTRIBUTES, true);
+                    child = ctx.getFacesContext().getApplication().createComponent(UIPanel.COMPONENT_TYPE);
+                    parent.getFacets().put(facetName, child);
                 }
+
+                child.getTransientStateHelper().putTransient(PASS_THROUGH_ATTRIBUTES_KEY, passThroughAttributes);
             }
         }
         finally
@@ -112,44 +112,25 @@ public final class FacetHandler extends TagHandler
         return this.name.getValue(ctx);
     }
 
-    public static boolean hasFacetPassThroughAttributes(UIComponent possibleFacet)
+    private static Map<String, Object> getPassThroughAttributes(FaceletContext ctx, Tag t)
     {
-        return possibleFacet.getTransientStateHelper().getTransient(FACET_HAS_PASSTHROUGH_ATTRIBUTES) != null;
-    }
-
-    public static boolean hasPassthroughAttributes(Tag t)
-    {
+        Map<String, Object> attributes = null;
         for (String namespace : PassThroughLibrary.NAMESPACES)
         {
             TagAttribute[] passthroughAttrs = t.getAttributes().getAll(namespace);
-            if (passthroughAttrs != null && passthroughAttrs.length > 0)
+            if (passthroughAttrs != null)
             {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static void copyPassthroughAttributes(FaceletContext ctx, UIComponent c, Tag t)
-    {
-        if (null == c || null == t)
-        {
-            return;
-        }
-
-        for (String namespace : PassThroughLibrary.NAMESPACES)
-        {
-            TagAttribute[] passthroughAttrs = t.getAttributes().getAll(namespace);
-            if (null != passthroughAttrs && 0 < passthroughAttrs.length)
-            {
-                Map<String, Object> componentPassthroughAttrs = c.getPassThroughAttributes(true);
-                Object attrValue = null;
                 for (TagAttribute cur : passthroughAttrs)
                 {
-                    attrValue = cur.isLiteral() ? cur.getValue(ctx) : cur.getValueExpression(ctx, Object.class);
-                    componentPassthroughAttrs.put(cur.getLocalName(), attrValue);
+                    if (attributes == null)
+                    {
+                        attributes = new LinkedHashMap<>(passthroughAttrs.length);
+                    }
+                    attributes.put(cur.getLocalName(),
+                            cur.isLiteral() ? cur.getValue(ctx) : cur.getValueExpression(ctx, Object.class));
                 }
             }
         }
+        return attributes == null ? Collections.emptyMap() : attributes;
     }
 }

@@ -1,0 +1,75 @@
+<!--
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+-->
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="jakarta.faces.html"
+      xmlns:f="jakarta.faces.core"
+      xmlns:pt="jakarta.faces.passthrough">
+<h:body id="body">
+    <h:dataTable id="table" value="#{items}" var="item">
+        <f:facet name="header" pt:role="banner">header</f:facet>
+        <h:column>
+            <f:facet name="header" pt:class="icon-header" pt:style="color: green;" />
+            <f:facet name="footer" pt:styleClass="my-footer" pt:style="font-size: 8px;">footer</f:facet>
+            #{item}1
+        </h:column>
+        <h:column>
+            <f:facet name="header" pt:title="tooltip">col2</f:facet>
+            #{item}2
+        </h:column>
+    </h:dataTable>
+
+    <h:dataTable id="mixed" value="#{items}" var="item">
+        <h:column>
+            <f:facet name="header" pt:title="facet">
+                <h:outputText id="own" value="own" pt:lang="en" />
+            </f:facet>
+            #{item}
+        </h:column>
+    </h:dataTable>
+
+    <h:dataTable id="multi" value="#{items}" var="item">
+        <h:column>
+            <f:facet name="header" pt:title="facet">
+                <h:outputText id="first" value="first" pt:lang="en" />
+                <h:outputText id="second" value="second" pt:dir="ltr" />
+            </f:facet>
+            #{item}
+        </h:column>
+    </h:dataTable>
+
+    <h:dataTable id="rows" value="#{rows}" var="row" rowStatePreserved="true">
+        <h:column>
+            <h:panelGrid id="grid">
+                <f:facet name="header" pt:title="row">header</f:facet>
+            </h:panelGrid>
+        </h:column>
+    </h:dataTable>
+
+    <h:dataTable id="captioned" value="#{items}" var="item">
+        <f:facet name="caption" pt:title="caption">caption</f:facet>
+        <f:facet name="colgroups" pt:title="colgroups">
+            <colgroup><col /></colgroup>
+        </f:facet>
+        <h:column>#{item}</h:column>
+    </h:dataTable>
+
+    <h:dataTable id="uncaptioned" value="#{items}" var="item">
+        <f:facet name="colgroups" pt:title="colgroups">
+            <colgroup><col /></colgroup>
+        </f:facet>
+        <h:column>#{item}</h:column>
+    </h:dataTable>
+</h:body>
+</html>

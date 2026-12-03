@@ -219,8 +219,10 @@ public class HtmlTableRendererBase extends HtmlRenderer
             return;
         }
 
-        RendererUtils.renderFacet(facesContext, colgroupsFacet);
-    } 
+        // No element is started around the colgroups facet, so the pass through attributes of its f:facet tag
+        // are not rendered, see spec issue #2032
+        colgroupsFacet.encodeAll(facesContext);
+    }
     
     /**
      * Gets styles for the specified component.
