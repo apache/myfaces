@@ -209,9 +209,7 @@ public class SelectItemsUtil
     public static <S extends SelectItem> void createSelectItems(FacesContext context, UISelectItems component,
             Object values, Supplier<S> supplier, Consumer<S> callback)
     {
-        Map<String, Object> attributes = component.getAttributes();
-        Object varObject = attributes.get(ATTR_VAR);
-        String var = varObject != null ? (String) varObject : "item";
+        String var = getVar(component);
         boolean mapValue = values instanceof Map;
 
         // for a Map, CollectionUtils.forEach iterates the Map.Entry instances,
@@ -236,6 +234,16 @@ public class SelectItemsUtil
         });
     }
     
+    /**
+     * @return the var under which {@link #createSelectItems} exposes each element of the given UISelectItems,
+     * defaulting to "item"
+     */
+    public static String getVar(UISelectItems component)
+    {
+        Object var = component.getAttributes().get(ATTR_VAR);
+        return var != null ? (String) var : "item";
+    }
+
     private static Object getItemValue(Map<String, Object> attributes, Object defaultValue)
     {
         Object itemValue = attributes.get(ATTR_ITEM_VALUE);

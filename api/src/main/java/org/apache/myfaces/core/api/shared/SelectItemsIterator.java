@@ -32,6 +32,7 @@ import jakarta.el.ValueExpression;
 import jakarta.faces.application.ProjectStage;
 import jakarta.faces.component.UIComponent;
 import jakarta.faces.component.UISelectItem;
+import jakarta.faces.component.UISelectItemGroups;
 import jakarta.faces.component.UISelectItems;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.model.SelectItem;
@@ -130,6 +131,7 @@ public class SelectItemsIterator implements Iterator<SelectItem>
                 if (value instanceof SelectItem item)
                 {
                     _nextItem = item;
+                    _currentValue = item;
                     return true;
                 }
                 else if (value != null && value.getClass().isArray())
@@ -220,7 +222,11 @@ public class SelectItemsIterator implements Iterator<SelectItem>
                 }
                 else if (item instanceof SelectItem selectItem)
                 {
-                    _currentValue = null;
+                    // var refers to the current element; the elements of UISelectItemGroups are the groups
+                    // it created, whose value is the member that produced them (Faces spec issue 2284)
+                    _currentValue = _currentUISelectItems instanceof UISelectItemGroups
+                            ? selectItem.getValue()
+                            : selectItem;
                     return SelectItemsUtil.updateSelectItem(_currentUISelectItems, selectItem);
                 }
                 else

@@ -46,6 +46,8 @@ import org.apache.myfaces.core.api.shared.AttributeUtils;
 import org.apache.myfaces.renderkit.RendererUtils;
 
 import org.apache.myfaces.renderkit.html.util.ResourceUtils;
+import org.apache.myfaces.renderkit.html.util.SelectItemInfo;
+import org.apache.myfaces.renderkit.html.util.SelectItemsUtils;
 import org.apache.myfaces.renderkit.html.util.HTML;
 import org.apache.myfaces.renderkit.html.util.ComponentAttrs;
 
@@ -183,14 +185,12 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
         int itemNum = 0;
 
         
-        List<SelectItem> selectItemList = RendererUtils.getSelectItemList(selectMany, facesContext);
+        List<SelectItemInfo> selectItemList = SelectItemsUtils.getSelectItemInfoList(selectMany, facesContext);
 
         for (int i = 0; i < selectItemList.size(); i++)
         {
-            SelectItem selectItem = selectItemList.get(i);
-            
             itemNum = renderGroupOrItemCheckbox(facesContext, selectMany, 
-                                                selectItem, useSubmittedValues, lookupSet, 
+                                                selectItemList.get(i), useSubmittedValues, lookupSet, 
                                                 converter, usingTable, itemNum);
         }
 
@@ -217,8 +217,27 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
                                              Converter converter, Boolean usingTable,
                                              Integer itemNum) throws IOException
     {
+        return renderGroupOrItemCheckbox(facesContext, uiComponent, new SelectItemInfo(selectItem, null),
+                useSubmittedValues, lookupSet, converter, usingTable, itemNum);
+    }
+
+    /**
+     * Renders the given SelectItem(Group). The pass through attributes of the UISelectItem or UISelectItems
+     * which produced the item are rendered on its input, those of the component which produced a group
+     * on the nested table or ul of the group (Faces spec issue 2284).
+     *
+     * @return the itemNum for the next item
+     */
+    protected int renderGroupOrItemCheckbox(FacesContext facesContext,
+                                             UIComponent uiComponent, SelectItemInfo selectItemInfo,
+                                             boolean useSubmittedValues, Set lookupSet,
+                                             Converter converter, Boolean usingTable,
+                                             Integer itemNum) throws IOException
+    {
 
         ResponseWriter writer = facesContext.getResponseWriter();
+
+        SelectItem selectItem = selectItemInfo.getItem();
 
         boolean isSelectItemGroup = (selectItem instanceof SelectItemGroup);
 
@@ -257,40 +276,48 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
                 writer.startElement(HTML.TD_ELEM, null);
             }
 
-            writer.startElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM, null);
-            if (usingTable != null)
+            // the nested table or ul is the outer-most element of the group
+            int[] nextItemNum = { itemNum };
+            SelectItemsUtils.executeInVarScope(facesContext, selectItemInfo, () ->
             {
-                int border = 0;
-                Object borderObj = uiComponent.getAttributes().get("border");
-                if (null != borderObj)
+                writer.startElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM,
+                        selectItemInfo.getComponent());
+                if (usingTable != null)
                 {
-                    border = (Integer) borderObj;
+                    int border = 0;
+                    Object borderObj = uiComponent.getAttributes().get("border");
+                    if (null != borderObj)
+                    {
+                        border = (Integer) borderObj;
+                    }
+                    if (Integer.MIN_VALUE != border)
+                    {
+                        writer.writeAttribute(HTML.BORDER_ATTR, border, "border");
+                    }
                 }
-                if (Integer.MIN_VALUE != border)
+
+                if (usingTable == Boolean.FALSE)
                 {
-                    writer.writeAttribute(HTML.BORDER_ATTR, border, "border");
+                    writer.startElement(HTML.TR_ELEM, null);
                 }
-            }
 
-            if(usingTable == Boolean.FALSE)
-            {
-                writer.startElement(HTML.TR_ELEM, null);
-            }
+                List<SelectItemInfo> groupItemInfos = SelectItemsUtils.getGroupItemInfoList(facesContext,
+                        selectItemInfo);
+                for (int i = 0; i < groupItemInfos.size(); i++)
+                {
+                    SelectItemInfo groupItemInfo = groupItemInfos.get(i);
+                    nextItemNum[0] = renderGroupOrItemCheckbox(facesContext, selectMany, groupItemInfo,
+                            useSubmittedValues, lookupSet, converter, usingTable, nextItemNum[0]);
+                }
 
-            SelectItemGroup group = (SelectItemGroup) selectItem;
-            SelectItem[] selectItems = group.getSelectItems();
-            
-            for (SelectItem groupSelectItem : selectItems)
-            {
-                itemNum = renderGroupOrItemCheckbox(facesContext, selectMany, groupSelectItem, useSubmittedValues,
-                                                    lookupSet, converter, usingTable, itemNum);
-            }
+                if (usingTable == Boolean.FALSE)
+                {
+                    writer.endElement(HTML.TR_ELEM);
+                }
+                writer.endElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM);
+            });
+            itemNum = nextItemNum[0];
 
-            if(usingTable == Boolean.FALSE)
-            {
-                writer.endElement(HTML.TR_ELEM);
-            }
-            writer.endElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM);
             writer.endElement(usingTable != null ? HTML.TD_ELEM : HTML.LI_ELEM);
 
             if (usingTable == Boolean.TRUE)
@@ -330,13 +357,17 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
 
             boolean disabled = selectItem.isDisabled();
 
-            String itemId = renderCheckbox(facesContext, selectMany, itemStrValue, disabled, checked, false, itemNum);
+            String[] itemId = new String[1];
+            int currentItemNum = itemNum;
+            SelectItemsUtils.executeInVarScope(facesContext, selectItemInfo, () ->
+                    itemId[0] = renderCheckbox(facesContext, selectMany, selectItemInfo.getComponent(),
+                            itemStrValue, disabled, checked, false, currentItemNum));
 
             // label element after the input
             boolean componentDisabled = isDisabled(facesContext, selectMany);
             boolean itemDisabled = (componentDisabled || disabled);
 
-            HtmlRendererUtils.renderLabel(writer, selectMany, itemId, selectItem, itemDisabled, checked);
+            HtmlRendererUtils.renderLabel(writer, selectMany, itemId[0], selectItem, itemDisabled, checked);
 
             writer.endElement(usingTable != null ? HTML.TD_ELEM : HTML.LI_ELEM);
             if (usingTable == Boolean.TRUE)
@@ -359,6 +390,21 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
             UIComponent uiComponent, String value, boolean disabled, boolean checked, 
             boolean renderId, Integer itemNum) throws IOException
     {
+        // the input is the outer-most element of a UISelectBoolean only
+        return renderCheckbox(facesContext, uiComponent, uiComponent instanceof UISelectMany ? null : uiComponent,
+                value, disabled, checked, renderId, itemNum);
+    }
+
+    /**
+     * Renders the input item
+     * @param passThroughComponent the component whose pass through attributes are rendered on the input:
+     *     the UISelectBoolean itself, or the UISelectItem or UISelectItems which produced the item of a UISelectMany
+     * @return the 'id' value of the rendered element
+     */
+    protected String renderCheckbox(FacesContext facesContext,
+            UIComponent uiComponent, UIComponent passThroughComponent, String value, boolean disabled,
+            boolean checked, boolean renderId, Integer itemNum) throws IOException
+    {
         String clientId = uiComponent.getClientId(facesContext);
 
         String itemId = (itemNum == null)? null : clientId + 
@@ -366,7 +412,7 @@ public class HtmlCheckboxRendererBase extends HtmlRenderer
 
         ResponseWriter writer = facesContext.getResponseWriter();
 
-        writer.startElement(HTML.INPUT_ELEM, uiComponent);
+        writer.startElement(HTML.INPUT_ELEM, passThroughComponent);
 
         if (itemId != null)
         {

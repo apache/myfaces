@@ -31,6 +31,12 @@ abstract class _UISelectItemGroups extends UISelectItems
     static public final String COMPONENT_FAMILY = "jakarta.faces.SelectItems";
     static public final String COMPONENT_TYPE = "jakarta.faces.SelectItemGroups";
 
+    /**
+     * Returns a {@link jakarta.faces.model.SelectItemGroup} for each member of the value of this component.
+     * The value of each group is the member that produced it, regardless of the itemValue attribute,
+     * and its select items are created from the UISelectItem and UISelectItems children
+     * while the member is exposed under the var of this component.
+     */
     @Override
     public Object getValue() {
         FacesContext context = getFacesContext();

@@ -1,0 +1,73 @@
+<!--
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+
+-->
+<html xmlns="http://www.w3.org/1999/xhtml"
+      xmlns:h="jakarta.faces.html"
+      xmlns:f="jakarta.faces.core"
+      xmlns:pt="jakarta.faces.passthrough">
+<h:body id="body">
+    <h:form id="form">
+        <h:selectOneRadio id="radio" pt:data-select="radio" pt:onclick="selectClick()">
+            <f:selectItem itemValue="basic" itemLabel="Basic" pt:aria-describedby="basic-hint"/>
+            <f:selectItems value="#{plans}" var="plan" pt:data-plan="plan-#{plan}"/>
+        </h:selectOneRadio>
+
+        <h:selectManyCheckbox id="checkbox" layout="list" pt:data-select="checkbox">
+            <f:selectItem itemValue="basic" itemLabel="Basic" pt:aria-describedby="basic-hint"/>
+            <f:selectItems value="#{plans}" var="plan" pt:data-plan="plan-#{plan}"/>
+        </h:selectManyCheckbox>
+
+        <h:selectOneRadio id="radioGroups" layout="pageDirection">
+            <f:selectItemGroups value="#{categories}" var="category" itemLabel="#{category.name}"
+                                pt:data-category="category-#{category.name}">
+                <f:selectItems value="#{category.products}" var="product"
+                               pt:data-product="#{category.name}-#{product}"/>
+            </f:selectItemGroups>
+        </h:selectOneRadio>
+
+        <h:selectManyCheckbox id="checkboxGroups">
+            <f:selectItemGroups value="#{categories}" var="category" itemLabel="#{category.name}"
+                                pt:data-category="category-#{category.name}">
+                <f:selectItem itemValue="none" itemLabel="None" pt:data-product="#{category.name}-none"/>
+            </f:selectItemGroups>
+        </h:selectManyCheckbox>
+
+        <h:selectOneMenu id="menuGroups">
+            <f:selectItemGroups value="#{categories}" var="category" itemLabel="#{category.name}"
+                                pt:data-category="category-#{category.name}">
+                <f:selectItems value="#{category.products}" var="product"
+                               pt:data-product="#{category.name}-#{product}"/>
+            </f:selectItemGroups>
+        </h:selectOneMenu>
+
+        <h:selectOneRadio id="radioItemGroups">
+            <f:selectItems value="#{groups}" var="group" pt:data-group="group-#{group.label}"/>
+        </h:selectOneRadio>
+
+        <h:selectOneRadio id="grouped1" group="grouped" pt:data-radio="radio" pt:data-shared="radio">
+            <f:selectItem itemValue="x" itemLabel="X" pt:data-item="x" pt:data-shared="item"/>
+            <f:selectItem itemValue="y" itemLabel="Y" pt:data-item="y"/>
+        </h:selectOneRadio>
+        <h:selectOneRadio id="grouped2" group="grouped"/>
+    </h:form>
+
+    <h:dataTable id="table" value="#{plans}" var="row">
+        <h:column pt:data-label="label-#{row}">
+            <f:facet name="header">Plan</f:facet>
+            <f:facet name="footer">End</f:facet>
+            #{row}
+        </h:column>
+    </h:dataTable>
+</h:body>
+</html>

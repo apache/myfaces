@@ -652,14 +652,15 @@ public class HtmlTableRendererBase extends HtmlRenderer
             rowHeader = rowHeaderAttr != null && ((Boolean) rowHeaderAttr);
         }
 
+        // the cells are the outer-most elements of the column (Faces spec issue 2284)
         if(rowHeader)
         {
-            writer.startElement(HTML.TH_ELEM, null); // uiData);
+            writer.startElement(HTML.TH_ELEM, component);
             writer.writeAttribute(HTML.SCOPE_ATTR, HTML.SCOPE_ROW_VALUE, null);
         }
         else
         {
-            writer.startElement(HTML.TD_ELEM, null); // uiData);
+            writer.startElement(HTML.TD_ELEM, component);
         }
         if (styles.hasColumnStyle()) 
         {
@@ -1311,7 +1312,9 @@ public class HtmlTableRendererBase extends HtmlRenderer
     protected void renderColumnHeaderCell(FacesContext facesContext, ResponseWriter writer, UIComponent uiComponent,
             UIComponent facet, String headerStyleClass, int colspan) throws IOException
     {
-        writer.startElement(determineHeaderCellTag(facesContext, uiComponent.getParent()), null); // uiComponent);
+        // the cells are the outer-most elements of the column (Faces spec issue 2284)
+        writer.startElement(determineHeaderCellTag(facesContext, uiComponent.getParent()),
+                uiComponent instanceof UIColumn ? uiComponent : null);
         if (colspan > 1)
         {
             writer.writeAttribute(HTML.COLSPAN_ATTR, Integer.valueOf(colspan), null);
@@ -1363,7 +1366,8 @@ public class HtmlTableRendererBase extends HtmlRenderer
     protected void renderColumnFooterCell(FacesContext facesContext, ResponseWriter writer, UIComponent uiComponent,
         UIComponent facet, String footerStyleClass, int colspan) throws IOException
     {
-        writer.startElement(HTML.TD_ELEM, null); // uiComponent);
+        // the cells are the outer-most elements of the column (Faces spec issue 2284)
+        writer.startElement(HTML.TD_ELEM, uiComponent instanceof UIColumn ? uiComponent : null);
         if (colspan > 1)
         {
             writer.writeAttribute(HTML.COLSPAN_ATTR, Integer.valueOf(colspan), null);

@@ -36,6 +36,7 @@ import jakarta.faces.FacesException;
 import jakarta.faces.component.UIComponent;
 import jakarta.faces.component.UIForm;
 import jakarta.faces.component.UIInput;
+import jakarta.faces.component.UIOutput;
 import jakarta.faces.component.UISelectOne;
 import jakarta.faces.component.behavior.ClientBehavior;
 import jakarta.faces.component.behavior.ClientBehaviorHolder;
@@ -50,11 +51,14 @@ import jakarta.faces.convert.Converter;
 import jakarta.faces.convert.ConverterException;
 import jakarta.faces.model.SelectItem;
 import jakarta.faces.model.SelectItemGroup;
+import jakarta.faces.render.Renderer;
 import org.apache.myfaces.core.api.shared.AttributeUtils;
 import org.apache.myfaces.core.api.shared.ComponentUtils;
 
 import org.apache.myfaces.renderkit.RendererUtils;
 import org.apache.myfaces.renderkit.html.util.ResourceUtils;
+import org.apache.myfaces.renderkit.html.util.SelectItemInfo;
+import org.apache.myfaces.renderkit.html.util.SelectItemsUtils;
 import org.apache.myfaces.renderkit.html.util.HTML;
 import org.apache.myfaces.renderkit.html.util.ComponentAttrs;
 
@@ -129,7 +133,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                 groupFirst.put(group, selectOne);
             }
 
-            List<SelectItem> selectItemList = RendererUtils.getSelectItemList(selectOne, facesContext);
+            List<SelectItemInfo> selectItemList = SelectItemsUtils.getSelectItemInfoList(selectOne, facesContext);
             if (selectItemList != null && !selectItemList.isEmpty())
             {
                 Converter converter = HtmlRendererUtils.findUIOutputConverterFailSafe(facesContext, selectOne);
@@ -149,9 +153,8 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                     currentValue = RendererUtils.getStringFromSubmittedValueOrLocalValueReturnNull(
                                 facesContext, groupFirst.get(group));
                 }
-                SelectItem selectItem = selectItemList.get(0);
                 renderGroupOrItemRadio(facesContext, selectOne,
-                                                     selectItem, currentValue,
+                                                     selectItemList.get(0), currentValue,
                                                      converter, usingTable, group, 0);
             }
             else
@@ -162,7 +165,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                 form.visitTree(
                         VisitContext.createVisitContext(facesContext, null, FIND_SELECT_LIST_HINTS),
                         callback);                
-                renderGroupOrItemRadio(facesContext, selectOne, callback.getSelectItem(),
+                renderGroupOrItemRadio(facesContext, selectOne, callback.getSelectItemInfo(),
                         callback.getCurrentValue(), callback.getConverter(),
                             usingTable, group, callback.getIndex());
             }
@@ -194,7 +197,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                 writer.startElement(HTML.TR_ELEM, null); // selectOne);
             }
 
-            List<SelectItem> selectItemList = RendererUtils.getSelectItemList(selectOne, facesContext);
+            List<SelectItemInfo> selectItemList = SelectItemsUtils.getSelectItemInfoList(selectOne, facesContext);
             Converter converter = HtmlRendererUtils.findUIOutputConverterFailSafe(facesContext, selectOne);
             Object currentValue = RendererUtils.getStringFromSubmittedValueOrLocalValueReturnNull(
                         facesContext, selectOne);
@@ -203,11 +206,9 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
 
             for (int i = 0; i < selectItemList.size(); i++)
             {
-                SelectItem selectItem = selectItemList.get(i);
-
                 itemNum = renderGroupOrItemRadio(facesContext, selectOne,
-                                                 selectItem, currentValue,
-                                                 converter, usingTable, itemNum);
+                                                 selectItemList.get(i), currentValue,
+                                                 converter, usingTable, null, itemNum);
             }
 
             if (usingTable == Boolean.FALSE)
@@ -260,8 +261,27 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                                          Converter converter, Boolean usingTable, String group,
                                          Integer itemNum) throws IOException
     {
+        return renderGroupOrItemRadio(facesContext, uiComponent, new SelectItemInfo(selectItem, null),
+                currentValue, converter, usingTable, group, itemNum);
+    }
+
+    /**
+     * Renders the given SelectItem(Group). The pass through attributes of the UISelectItem or UISelectItems
+     * which produced the item are rendered on its input, those of the component which produced a group
+     * on the nested table or ul of the group (Faces spec issue 2284).
+     *
+     * @return the itemNum for the next item
+     */
+    protected int renderGroupOrItemRadio(FacesContext facesContext,
+                                         UIComponent uiComponent, SelectItemInfo selectItemInfo,
+                                         Object currentValue,
+                                         Converter converter, Boolean usingTable, String group,
+                                         Integer itemNum) throws IOException
+    {
 
         ResponseWriter writer = facesContext.getResponseWriter();
+
+        SelectItem selectItem = selectItemInfo.getItem();
 
         boolean isSelectItemGroup = (selectItem instanceof SelectItemGroup);
 
@@ -304,41 +324,49 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                 writer.startElement(HTML.TD_ELEM, null);
             }
 
-            writer.startElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM, null); // selectOne);
-
-            if (usingTable != null)
+            // the nested table or ul is the outer-most element of the group
+            int[] nextItemNum = { itemNum };
+            SelectItemsUtils.executeInVarScope(facesContext, selectItemInfo, () ->
             {
-                int border = 0;
-                Object borderObj = uiComponent.getAttributes().get("border");
-                if (null != borderObj)
+                writer.startElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM,
+                        selectItemInfo.getComponent());
+
+                if (usingTable != null)
                 {
-                    border = (Integer) borderObj;
+                    int border = 0;
+                    Object borderObj = uiComponent.getAttributes().get("border");
+                    if (null != borderObj)
+                    {
+                        border = (Integer) borderObj;
+                    }
+                    if (Integer.MIN_VALUE != border)
+                    {
+                        writer.writeAttribute(HTML.BORDER_ATTR, border, "border");
+                    }
                 }
-                if (Integer.MIN_VALUE != border)
+
+                if (usingTable == Boolean.FALSE)
                 {
-                    writer.writeAttribute(HTML.BORDER_ATTR, border, "border");
+                    writer.startElement(HTML.TR_ELEM, null); // selectOne);
                 }
-            }
 
-            if(usingTable == Boolean.FALSE)
-            {
-                writer.startElement(HTML.TR_ELEM, null); // selectOne);
-            }
+                List<SelectItemInfo> groupItemInfos = SelectItemsUtils.getGroupItemInfoList(facesContext,
+                        selectItemInfo);
+                for (int i = 0; i < groupItemInfos.size(); i++)
+                {
+                    SelectItemInfo groupItemInfo = groupItemInfos.get(i);
+                    nextItemNum[0] = renderGroupOrItemRadio(facesContext, selectOne, groupItemInfo, currentValue,
+                            converter, usingTable, null, nextItemNum[0]);
+                }
 
-            SelectItemGroup selectItemGroup = (SelectItemGroup) selectItem;
-            SelectItem[] selectItems = selectItemGroup.getSelectItems();
+                if (usingTable == Boolean.FALSE)
+                {
+                    writer.endElement(HTML.TR_ELEM);
+                }
+                writer.endElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM);
+            });
+            itemNum = nextItemNum[0];
 
-            for (SelectItem groupSelectItem : selectItems)
-            { 
-                itemNum = renderGroupOrItemRadio(facesContext, selectOne, groupSelectItem, currentValue, 
-                                                 converter, usingTable, itemNum);
-            }
-
-            if(usingTable == Boolean.FALSE)
-            {
-                writer.endElement(HTML.TR_ELEM);
-            }
-            writer.endElement(usingTable != null ? HTML.TABLE_ELEM : HTML.UL_ELEM);
             writer.endElement(usingTable != null ? HTML.TD_ELEM : HTML.LI_ELEM);
 
             if (usingTable == Boolean.TRUE)
@@ -369,13 +397,8 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
             }
             
             //writer.write("\t\t");
-            boolean renderGroupId = false;
-            if (group != null && !group.isEmpty())
-            {
-                //no op
-                renderGroupId = true;
-            }
-            else
+            boolean renderGroupId = group != null && !group.isEmpty();
+            if (!renderGroupId)
             {
                 if (usingTable == Boolean.TRUE)
                 {
@@ -386,15 +409,22 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
     
             boolean itemDisabled = selectItem.isDisabled();
     
-            String itemId = renderRadio(facesContext, selectOne, itemStrValue, itemDisabled, 
-                    itemChecked, renderGroupId, renderGroupId ? null : itemNum);
+            // in group mode the input is the outer-most element of the radio as well
+            UIComponent passThroughComponent = renderGroupId
+                    ? mergePassThroughAttributes(selectOne, selectItemInfo.getComponent())
+                    : selectItemInfo.getComponent();
+            String[] itemId = new String[1];
+            Integer currentItemNum = renderGroupId ? null : itemNum;
+            SelectItemsUtils.executeInVarScope(facesContext, selectItemInfo, () ->
+                    itemId[0] = renderRadio(facesContext, selectOne, passThroughComponent, itemStrValue,
+                            itemDisabled, itemChecked, renderGroupId, currentItemNum));
     
             // label element after the input
             boolean componentDisabled = isDisabled(facesContext, selectOne);
             boolean disabled = (componentDisabled || itemDisabled);
     
             HtmlRendererUtils.renderLabel(writer, selectOne,
-                    renderGroupId ? selectOne.getClientId(facesContext) : itemId,
+                    renderGroupId ? selectOne.getClientId(facesContext) : itemId[0],
                     selectItem, disabled);
 
             if (group != null && group.length() > 0)
@@ -429,6 +459,28 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                                Integer itemNum)
             throws IOException
     {
+        // the input is the outer-most element of the radio in group mode only
+        String group = uiComponent instanceof HtmlSelectOneRadio radio ? radio.getGroup() : null;
+        return renderRadio(facesContext, uiComponent, group != null && !group.isEmpty() ? uiComponent : null,
+                value, disabled, checked, renderId, itemNum);
+    }
+
+    /**
+     * Renders the input item
+     * @param passThroughComponent the component whose pass through attributes are rendered on the input:
+     *     the UISelectItem or UISelectItems which produced the item, in group mode merged with the radio itself
+     * @return the 'id' value of the rendered element
+     */
+    protected String renderRadio(FacesContext facesContext,
+                               UIInput uiComponent,
+                               UIComponent passThroughComponent,
+                               String value,
+                               boolean disabled,
+                               boolean checked,
+                               boolean renderId,
+                               Integer itemNum)
+            throws IOException
+    {
         String clientId = uiComponent.getClientId(facesContext);
 
         String itemId = (itemNum == null) ? null : clientId + 
@@ -436,7 +488,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
 
         ResponseWriter writer = facesContext.getResponseWriter();
 
-        writer.startElement(HTML.INPUT_ELEM, uiComponent);
+        writer.startElement(HTML.INPUT_ELEM, passThroughComponent);
 
         if (itemId != null)
         {
@@ -552,6 +604,35 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
     }
 
 
+    /**
+     * In group mode the single input is the outer-most element of both the radio and the item, so it gets
+     * the pass through attributes of both; those of the item win on a name clash (Faces spec issue 2284).
+     *
+     * @return the component holding the pass through attributes to render on the input
+     */
+    protected UIComponent mergePassThroughAttributes(UIComponent radio, UIComponent item)
+    {
+        Map<String, Object> itemAttributes = item == null ? null : item.getPassThroughAttributes(false);
+        if (itemAttributes == null || itemAttributes.isEmpty())
+        {
+            return radio;
+        }
+        Map<String, Object> radioAttributes = radio.getPassThroughAttributes(false);
+        if (radioAttributes == null || radioAttributes.isEmpty())
+        {
+            return item;
+        }
+
+        // a detached component, only used to carry the pass through attributes to the ResponseWriter,
+        // which evaluates them when the start tag of the input is closed
+        UIComponent merged = new UIOutput();
+        Map<String, Object> mergedAttributes = merged.getPassThroughAttributes(true);
+        mergedAttributes.putAll(radioAttributes);
+        mergedAttributes.putAll(itemAttributes);
+        mergedAttributes.remove(Renderer.PASSTHROUGH_RENDERER_LOCALNAME_KEY);
+        return merged;
+    }
+
     protected boolean isDisabled(FacesContext facesContext, UIComponent uiComponent)
     {
         if (uiComponent instanceof HtmlSelectOneRadio radio)
@@ -593,7 +674,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
         private final List<UISelectOne> selectOneRadios;
         
         private int index;
-        private SelectItem selectItem;
+        private SelectItemInfo selectItemInfo;
         private Converter converter;
         private Object currentValue;
 
@@ -624,7 +705,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
 
                         // if we were found,
                         // lets take the selectItems from the first selectOneRadio of our group
-                        List<SelectItem> selectItemList = RendererUtils.getSelectItemList(first,
+                        List<SelectItemInfo> selectItemList = SelectItemsUtils.getSelectItemInfoList(first,
                                 context.getFacesContext());
                         if (selectItemList == null || selectItemList.isEmpty())
                         {
@@ -633,7 +714,7 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
                         }
                         
                         // evaluate required infos from the first selectOneRadio of our group
-                        selectItem = selectItemList.get(index);
+                        selectItemInfo = selectItemList.get(index);
                         converter = HtmlRendererUtils.findUIOutputConverterFailSafe(context.getFacesContext(), first);
                         currentValue = RendererUtils.getStringFromSubmittedValueOrLocalValueReturnNull(
                                 context.getFacesContext(), first);
@@ -657,9 +738,9 @@ public class HtmlRadioRendererBase<T extends UIComponent> extends HtmlRenderer<T
             return index;
         }
         
-        public SelectItem getSelectItem()
+        public SelectItemInfo getSelectItemInfo()
         {
-            return selectItem;
+            return selectItemInfo;
         }
         
         public Converter getConverter()
