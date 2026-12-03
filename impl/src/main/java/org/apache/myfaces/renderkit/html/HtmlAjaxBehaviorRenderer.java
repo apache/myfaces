@@ -40,6 +40,7 @@ import javax.faces.context.FacesContext;
 import javax.faces.event.AjaxBehaviorEvent;
 import javax.faces.event.PhaseId;
 import javax.faces.render.ClientBehaviorRenderer;
+import org.apache.myfaces.shared.renderkit.html.util.JavascriptUtils;
 import org.apache.myfaces.shared.renderkit.html.util.SharedStringBuilder;
 import org.apache.myfaces.shared.util.StringUtils;
 
@@ -369,11 +370,11 @@ public class HtmlAjaxBehaviorRenderer extends ClientBehaviorRenderer
         //ANS: Both name and value should be quoted
         paramBuffer.setLength(0);
         paramBuffer.append(QUOTE);
-        paramBuffer.append(param.getName());
+        paramBuffer.append(JavascriptUtils.encodeString(param.getName()));
         paramBuffer.append(QUOTE);
         paramBuffer.append(COLON);
         paramBuffer.append(QUOTE);
-        paramBuffer.append(param.getValue().toString());
+        paramBuffer.append(JavascriptUtils.encodeString(param.getValue().toString()));
         paramBuffer.append(QUOTE);
         parameterList.add(paramBuffer.toString());
     }
