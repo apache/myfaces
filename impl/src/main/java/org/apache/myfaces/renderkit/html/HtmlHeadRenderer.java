@@ -29,6 +29,7 @@ import jakarta.faces.render.Renderer;
 
 import org.apache.myfaces.buildtools.maven2.plugin.builder.annotation.JSFRenderer;
 import org.apache.myfaces.config.webparameters.MyfacesConfig;
+import org.apache.myfaces.context.servlet.EarlyHintsSupport;
 import org.apache.myfaces.renderkit.html.util.HTML;
 import org.apache.myfaces.renderkit.html.util.HtmlRendererUtils;
 
@@ -83,7 +84,10 @@ public class HtmlHeadRenderer extends Renderer<UIComponent>
             UIComponent child = componentResources.get(i);
             child.encodeAll(facesContext);
         }
-        
+
+        // the head resources are known now, let the client fetch them while the body is being rendered
+        EarlyHintsSupport.sendEarlyHints(facesContext);
+
         writer.endElement(HTML.HEAD_ELEM);
 
         if (myfacesConfig.isEarlyFlushEnabled())

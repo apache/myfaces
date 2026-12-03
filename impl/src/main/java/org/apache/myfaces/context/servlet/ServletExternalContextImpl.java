@@ -55,12 +55,10 @@ import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Logger;
 
 /**
@@ -74,8 +72,6 @@ public final class ServletExternalContextImpl extends ServletExternalContextImpl
 {
     private static final Logger log = Logger.getLogger(ServletExternalContextImpl.class.getName());
 
-    private static final String PUSHED_RESOURCE_URLS = "oam.PUSHED_RESOURCE_URLS";
-    private static final String PUSH_SUPPORTED = "oam.PUSH_SUPPORTED";
     private static final String SB_ENCODE_URL = ServletExternalContextImpl.class.getName() + "#encodeURL";
 
     private ServletRequest _servletRequest;
@@ -401,57 +397,15 @@ public final class ServletExternalContextImpl extends ServletExternalContextImpl
         checkHttpServletRequest();
         String encodedUrl = ((HttpServletResponse) _servletResponse).encodeURL(url);
         
-        pushResource(encodedUrl);
+        if (_httpServletResponse != null && _httpServletRequest != null)
+        {
+            EarlyHintsSupport.addPreload(FacesContext.getCurrentInstance(), _httpServletRequest,
+                    _httpServletResponse, encodedUrl);
+        }
         
         return encodedUrl;
     }
 
-    protected void pushResource(String resourceUrl)
-    {
-        FacesContext facesContext = FacesContext.getCurrentInstance();
-        Map<Object, Object> attributes = facesContext.getAttributes();
-
-        jakarta.servlet.http.PushBuilder pushBuilder = null;
-        
-        if (!attributes.containsKey(PUSH_SUPPORTED))
-        {
-            Object request = getRequest();
-            boolean pushSupported = false;
-            if (request instanceof HttpServletRequest servletRequest)
-            {
-                pushBuilder = servletRequest.newPushBuilder();
-                pushSupported = pushBuilder != null;
-            }
-            
-            attributes.put(PUSH_SUPPORTED, pushSupported);
-        }
-
-        boolean pushSupported = (boolean) attributes.get(PUSH_SUPPORTED);
-        if (!pushSupported)
-        {
-            return;
-        }
-        
-        Set<String> pushedResourceUrls = (Set<String>) facesContext.getAttributes()
-                .computeIfAbsent(PUSHED_RESOURCE_URLS, a -> new HashSet<>());
-        if (pushedResourceUrls.contains(resourceUrl))
-        {
-            return;
-        }
-
-        // might be != null on the first hit
-        if (pushBuilder == null)
-        {
-            HttpServletRequest servletRequest = (HttpServletRequest) getRequest();
-            pushBuilder = servletRequest.newPushBuilder();
-        }
-        
-        if (pushBuilder != null)
-        {
-            pushBuilder.path(resourceUrl).push();
-        }
-    }
-    
     @Override
     public String encodeNamespace(final String s)
     {

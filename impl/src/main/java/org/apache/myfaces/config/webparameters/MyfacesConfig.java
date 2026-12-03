@@ -244,7 +244,19 @@ public class MyfacesConfig
     public static final String EARLY_FLUSH_ENABLED =
         "org.apache.myfaces.EARLY_FLUSH_ENABLED";
     private static final boolean EARLY_FLUSH_ENABLED_DEFAULT = false;
-    
+
+    /**
+     * Announce the stylesheets, scripts and fonts of a view as <code>Link: &lt;url&gt;;rel=preload</code> headers
+     * and send them as HTTP 103 Early Hints (RFC 8297) right after the head resources have been rendered, so the
+     * client can start fetching them while the rest of the response is still being rendered.
+     * The 103 interim response is only sent over HTTP/2 or later and on containers implementing
+     * Servlet 6.2 <code>HttpServletResponse#sendEarlyHints()</code>.
+     */
+    @JSFWebConfigParam(defaultValue = "true", since = "5.0", expectedValues = "true, false", group = "render",
+            tags = "performance")
+    public static final String EARLY_HINTS_ENABLED = "org.apache.myfaces.EARLY_HINTS_ENABLED";
+    private static final boolean EARLY_HINTS_ENABLED_DEFAULT = true;
+
     /**
      * This param makes components like c:set, ui:param and templating components like ui:decorate,
      * ui:composition and ui:include to behave like the ones provided originally in facelets 1_1_x. 
@@ -811,6 +823,7 @@ public class MyfacesConfig
     private int componentUniqueIdsCacheSize = COMPONENT_UNIQUE_IDS_CACHE_SIZE_DEFAULT;
     private boolean strictJsf2ViewNotFound = STRICT_JSF_2_VIEW_NOT_FOUND_DEFAULT;
     private boolean earlyFlushEnabled = EARLY_FLUSH_ENABLED_DEFAULT;
+    private boolean earlyHintsEnabled = EARLY_HINTS_ENABLED_DEFAULT;
     private boolean strictJsf2FaceletsCompatibility = STRICT_JSF_2_FACELETS_COMPATIBILITY_DEFAULT;
     private boolean renderFormViewStateAtBegin = RENDER_FORM_VIEW_STATE_AT_BEGIN_DEFAULT;
     private boolean flashScopeDisabled = FLASH_SCOPE_DISABLED_DEFAULT;
@@ -1012,6 +1025,9 @@ public class MyfacesConfig
         cfg.strictJsf2ViewNotFound = getBoolean(extCtx, STRICT_JSF_2_VIEW_NOT_FOUND,
                 STRICT_JSF_2_VIEW_NOT_FOUND_DEFAULT);
         
+        cfg.earlyHintsEnabled = getBoolean(extCtx, EARLY_HINTS_ENABLED,
+                EARLY_HINTS_ENABLED_DEFAULT);
+
         cfg.earlyFlushEnabled = getBoolean(extCtx, EARLY_FLUSH_ENABLED,
                 EARLY_FLUSH_ENABLED_DEFAULT);
         if (cfg.projectStage != ProjectStage.Production)
@@ -1501,6 +1517,11 @@ public class MyfacesConfig
     public boolean isEarlyFlushEnabled()
     {
         return earlyFlushEnabled;
+    }
+
+    public boolean isEarlyHintsEnabled()
+    {
+        return earlyHintsEnabled;
     }
 
     public boolean isStrictJsf2FaceletsCompatibility()
