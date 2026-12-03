@@ -315,7 +315,7 @@ public class AjaxScriptBuilder
         }
 
         builder.append('\'');
-        builder.append(name);
+        builder.append(JavascriptUtils.encodeString(name));
         builder.append("':");
 
         if (value == null)
@@ -325,7 +325,7 @@ public class AjaxScriptBuilder
         else if (quoteValue)
         {
             builder.append('\'');
-            builder.append(value);
+            builder.append(JavascriptUtils.encodeString(value.toString()));
             builder.append('\'');
         }
         else

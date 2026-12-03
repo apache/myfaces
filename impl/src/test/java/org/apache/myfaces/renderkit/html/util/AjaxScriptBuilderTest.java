@@ -92,4 +92,33 @@ class AjaxScriptBuilderTest extends AbstractFacesTestCase
         assertTrue(script.contains("':testJs,'params':{"));
         assertEquals("myfaces.ab('j_id_i',event,'click','test','',{'onevent':testJs,'params':{'var1':'NEW VALUE'}})", script);
     }
+
+    @Test
+    void testParamValuesAreEncoded()
+    {
+        UIComponentMock component = new UIComponentMock();
+        component.setId("test");
+
+        List<ClientBehaviorContext.Parameter> params = new ArrayList<>();
+        params.add(new ClientBehaviorContext.Parameter("a'b", "x</y>&'\"\\\n\r\u2028\u2029"));
+
+        StringBuilder sb = new StringBuilder();
+        AjaxScriptBuilder.build(FacesContext.getCurrentInstance(),
+                sb,
+                component,
+                "j_id_i",
+                "click",
+                Arrays.asList("@this"),
+                null,
+                null,
+                false,
+                null,
+                null,
+                params,
+                null);
+
+        assertEquals("myfaces.ab('j_id_i',event,'click','test','',{'params':{"
+                + "'a\\'b':'x\\u003c/y\\u003e\\u0026\\'\\\"\\\\\\n\\r\\u2028\\u2029'}})",
+                sb.toString());
+    }
 }

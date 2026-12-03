@@ -80,4 +80,13 @@ class JavascriptUtilsTest
         assertEquals("",
                 JavascriptUtils.getValidJavascriptName("", false));
     }
+
+    @Test
+    void encodeString()
+    {
+        assertEquals("plain value 123", JavascriptUtils.encodeString("plain value 123"));
+        assertEquals("\\u003c/x\\u003e\\u003cy\\u003e", JavascriptUtils.encodeString("</x><y>"));
+        assertEquals("\\'\\\"\\\\\\n\\r", JavascriptUtils.encodeString("'\"\\\n\r"));
+        assertEquals("\\u0026\\u2028\\u2029\\u0009\\u007f", JavascriptUtils.encodeString("&\u2028\u2029\t\u007f"));
+    }
 }
