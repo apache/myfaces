@@ -622,10 +622,14 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
-                // keep the original exception (e.g. a TagException of a nested tag)
-                if (e.getCause() instanceof FaceletException faceletException)
+                // keep the original exception (e.g. a TagException of a nested tag), like HandlerFactory
+                if (e.getCause() instanceof FacesException facesException)
                 {
-                    throw faceletException;
+                    throw facesException;
+                }
+                if (e.getCause() instanceof ELException elException)
+                {
+                    throw elException;
                 }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
@@ -700,10 +704,14 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
-                // keep the original exception (e.g. a TagException of a nested tag)
-                if (e.getCause() instanceof FaceletException faceletException)
+                // keep the original exception (e.g. a TagException of a nested tag), like HandlerFactory
+                if (e.getCause() instanceof FacesException facesException)
                 {
-                    throw faceletException;
+                    throw facesException;
+                }
+                if (e.getCause() instanceof ELException elException)
+                {
+                    throw elException;
                 }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
@@ -746,10 +754,14 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
-                // keep the original exception (e.g. a TagException of a nested tag)
-                if (e.getCause() instanceof FaceletException faceletException)
+                // keep the original exception (e.g. a TagException of a nested tag), like HandlerFactory
+                if (e.getCause() instanceof FacesException facesException)
                 {
-                    throw faceletException;
+                    throw facesException;
+                }
+                if (e.getCause() instanceof ELException elException)
+                {
+                    throw elException;
                 }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }
@@ -846,10 +858,14 @@ public abstract class AbstractTagLibrary implements TagLibrary
             }
             catch (InvocationTargetException e)
             {
-                // keep the original exception (e.g. a TagException of a nested tag)
-                if (e.getCause() instanceof FaceletException faceletException)
+                // keep the original exception (e.g. a TagException of a nested tag), like HandlerFactory
+                if (e.getCause() instanceof FacesException facesException)
                 {
-                    throw faceletException;
+                    throw facesException;
+                }
+                if (e.getCause() instanceof ELException elException)
+                {
+                    throw elException;
                 }
                 throw new FaceletException(e.getCause().getMessage(), e.getCause().getCause());
             }

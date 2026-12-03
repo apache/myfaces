@@ -32,6 +32,7 @@ import jakarta.el.ELException;
 import jakarta.el.ValueExpression;
 import jakarta.el.VariableMapper;
 import jakarta.faces.FacesException;
+import jakarta.faces.application.ProjectStage;
 import jakarta.faces.application.Resource;
 import jakarta.faces.component.ActionSource;
 import jakarta.faces.component.EditableValueHolder;
@@ -97,7 +98,9 @@ public class CompositeComponentResourceTagHandler extends ComponentHandler
     protected final ArrayList<FaceletHandler> _facetHandlers;
     
     private boolean _dynamicCompositeComponent;
-    
+
+    private volatile boolean _requiredAttributesVerified;
+
     public CompositeComponentResourceTagHandler(ComponentConfig config, Resource resource)
     {
         super(config);
@@ -133,35 +136,78 @@ public class CompositeComponentResourceTagHandler extends ComponentHandler
                 component.subscribeToEvent(PreDisposeViewEvent.class, new ClearBindingValueExpressionListener());
             }
         }
-        
-        // Check required attributes. Spec 1904: this is enforced in every project stage.
-        // Unfortunately, we can't check it on constructor because we need to call
-        // ViewDeclarationLanguage.getComponentMetadata() and on that point it is possible to not
-        // have a viewId.
-        BeanInfo beanInfo = (BeanInfo) component.getAttributes().get(UIComponent.BEANINFO_KEY);
+        return component;
+    }
+
+    /**
+     * Spec 1904: checks that every attribute declared with {@code <cc:attribute required="true">} is supplied,
+     * in every project stage. It is called after the nested handlers were applied, so a value supplied
+     * by a nested {@code <f:attribute>} counts as well. A declared default satisfies a required attribute.
+     * <p>
+     * Outside of Development, the result is cached per handler once it only depends on static information
+     * (literal {@code required} and attributes supplied on the tag itself or by a default).
+     * </p>
+     */
+    protected void checkRequiredAttributes(FaceletContext ctx, UIComponent c, BeanInfo beanInfo)
+    {
+        if (_requiredAttributesVerified || beanInfo == null)
+        {
+            return;
+        }
+
+        FacesContext facesContext = ctx.getFacesContext();
+        boolean cacheable = !facesContext.isProjectStage(ProjectStage.Development);
+        List<String> missing = null;
+
         for (PropertyDescriptor propertyDescriptor : beanInfo.getPropertyDescriptors())
         {
-            ValueExpression ve = (ValueExpression) propertyDescriptor.getValue("required");
-            if (ve != null)
+            ValueExpression requiredExpr = (ValueExpression) propertyDescriptor.getValue("required");
+            if (requiredExpr == null)
             {
-                Object value = ve.getValue(facesContext.getELContext());
-                boolean required = value instanceof Boolean b
-                        ? b
-                        : value != null && Boolean.parseBoolean(value.toString());
+                continue;
+            }
+            if (!requiredExpr.isLiteralText())
+            {
+                cacheable = false;
+            }
 
-                if (required)
+            Object value = requiredExpr.getValue(facesContext.getELContext());
+            boolean required = value instanceof Boolean b
+                    ? b
+                    : value != null && Boolean.parseBoolean(value.toString());
+            if (!required)
+            {
+                continue;
+            }
+
+            String name = propertyDescriptor.getName();
+            if (this.tag.getAttributes().get(name) != null || propertyDescriptor.getValue("default") != null)
+            {
+                // static for this handler
+                continue;
+            }
+
+            // e.g. supplied by a nested f:attribute, must be checked again on every creation
+            cacheable = false;
+            if (c.getValueExpression(name) == null && !c.getAttributes().containsKey(name))
+            {
+                if (missing == null)
                 {
-                    Object attrValue = this.tag.getAttributes().get (propertyDescriptor.getName());
-                    
-                    if (attrValue == null)
-                    {
-                        throw new TagException(this.tag, "Attribute '" + propertyDescriptor.getName()
-                                                         + "' is required");
-                    }
+                    missing = new ArrayList<>(2);
                 }
+                missing.add(name);
             }
         }
-        return component;
+
+        if (missing != null)
+        {
+            throw new TagException(this.tag, "The following attributes are required by the component: " + missing);
+        }
+
+        if (cacheable)
+        {
+            _requiredAttributesVerified = true;
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -346,11 +392,18 @@ public class CompositeComponentResourceTagHandler extends ComponentHandler
                 nextHandler.apply(ctx, c);
             }
         }
-        
+
+        // Check required attributes only once the nested handlers (e.g. f:attribute) were applied,
+        // and only when the component is created, not when an existing view is refreshed
+        if (ComponentHandler.isNew(c))
+        {
+            checkRequiredAttributes(ctx, c, beanInfo);
+        }
+
         //Check for required facets
         Map<String, PropertyDescriptor> facetPropertyDescriptorMap = (Map<String, PropertyDescriptor>)
             beanDescriptor.getValue(UIComponent.FACETS_KEY);
-        
+
         if (facetPropertyDescriptorMap != null)
         {
             List<String> facetsRequiredNotFound = null;
@@ -785,7 +838,9 @@ public class CompositeComponentResourceTagHandler extends ComponentHandler
         BeanDescriptor beanDescriptor = beanInfo.getBeanDescriptor();
 
         // Since the children / facet were added programmatically, there is no handler or facelets to apply.
-        
+
+        checkRequiredAttributes(ctx, c, beanInfo);
+
         //Check for required facets
         Map<String, PropertyDescriptor> facetPropertyDescriptorMap = (Map<String, PropertyDescriptor>)
             beanDescriptor.getValue(UIComponent.FACETS_KEY);

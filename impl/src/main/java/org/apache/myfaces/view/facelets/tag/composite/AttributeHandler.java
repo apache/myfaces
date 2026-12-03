@@ -102,8 +102,8 @@ public class AttributeHandler extends TagHandler implements InterfaceDescriptorC
     /**
      * Indicate if the attribute is required or not
      * <p>
-     * Myfaces specific feature: this attribute is checked only if project stage is
-     * not ProjectStage.Production when a composite component is created.</p>
+     * If true and the page author does not supply a value (and no default is declared),
+     * a TagException is thrown when the composite component is created, in every project stage.</p>
      */
     @JSFFaceletAttribute(name="required",
             className="jakarta.el.ValueExpression",

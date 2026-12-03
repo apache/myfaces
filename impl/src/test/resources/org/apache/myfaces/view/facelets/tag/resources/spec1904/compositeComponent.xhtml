@@ -23,8 +23,9 @@
     <cc:interface>
         <cc:attribute name="requiredAttribute" required="true"/>
         <cc:attribute name="optionalAttribute"/>
+        <cc:attribute name="requiredWithDefault" required="true" default="default"/>
     </cc:interface>
     <cc:implementation>
-        <h:outputText value="composite:#{cc.attrs.requiredAttribute}"/>
+        <h:outputText value="composite:#{cc.attrs.requiredAttribute}:#{cc.attrs.requiredWithDefault}"/>
     </cc:implementation>
 </ui:component>

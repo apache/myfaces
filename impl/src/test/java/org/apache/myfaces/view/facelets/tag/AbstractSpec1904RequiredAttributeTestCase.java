@@ -18,6 +18,7 @@
  */
 package org.apache.myfaces.view.facelets.tag;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,6 +27,7 @@ import jakarta.el.ExpressionFactory;
 import jakarta.faces.application.ProjectStage;
 import jakarta.faces.application.ViewHandler;
 import jakarta.faces.component.UIViewRoot;
+import jakarta.faces.render.RenderKitFactory;
 import jakarta.faces.view.facelets.TagException;
 
 import org.apache.myfaces.config.webparameters.MyfacesConfig;
@@ -79,23 +81,54 @@ public abstract class AbstractSpec1904RequiredAttributeTestCase extends Abstract
     public void compositeRequiredAttributeSupplied() throws Exception
     {
         String out = buildAndRender("spec1904_compositeSupplied.xhtml");
-        assertTrue(out.contains("composite:supplied"), () -> out);
+        assertTrue(out.contains("composite:supplied:default"), () -> out);
     }
 
     @Test
     public void compositeRequiredAttributeOmitted() throws Exception
     {
-        assertRequiredAttributeMissing("spec1904_compositeOmitted.xhtml", "compositeComponent");
+        String message = assertRequiredAttributeMissing("spec1904_compositeOmitted.xhtml", "compositeComponent");
+        // a declared default satisfies a required attribute
+        assertFalse(message.contains("requiredWithDefault"), message);
+    }
+
+    @Test
+    public void compositeRequiredAttributeSuppliedByFAttribute() throws Exception
+    {
+        String out = buildAndRender("spec1904_compositeFAttribute.xhtml");
+        assertTrue(out.contains("composite:viaFAttribute:default"), () -> out);
+    }
+
+    /**
+     * The result of the check is cached per handler outside of Development, make sure every new view
+     * is still checked correctly.
+     */
+    @Test
+    public void compositeRequiredAttributeRepeatedBuilds() throws Exception
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            String supplied = buildAndRender("spec1904_compositeSupplied.xhtml");
+            assertTrue(supplied.contains("composite:supplied:default"), () -> supplied);
+
+            String viaFAttribute = buildAndRender("spec1904_compositeFAttribute.xhtml");
+            assertTrue(viaFAttribute.contains("composite:viaFAttribute"), () -> viaFAttribute);
+
+            assertRequiredAttributeMissing("spec1904_compositeOmitted.xhtml", "compositeComponent");
+        }
     }
 
     private String buildAndRender(String viewId) throws Exception
     {
-        UIViewRoot root = facesContext.getViewRoot();
+        UIViewRoot root = new UIViewRoot();
+        root.setViewId("/" + viewId);
+        root.setRenderKitId(RenderKitFactory.HTML_BASIC_RENDER_KIT);
+        facesContext.setViewRoot(root);
         vdl.buildView(facesContext, root, viewId);
         return render(root);
     }
 
-    private void assertRequiredAttributeMissing(String viewId, String tagName)
+    private String assertRequiredAttributeMissing(String viewId, String tagName)
     {
         Throwable thrown = assertThrows(Throwable.class, () -> buildAndRender(viewId));
 
@@ -112,5 +145,6 @@ public abstract class AbstractSpec1904RequiredAttributeTestCase extends Abstract
         String message = tagException.getMessage();
         assertTrue(message.contains("requiredAttribute"), message);
         assertTrue(message.contains(tagName), message);
+        return message;
     }
 }
