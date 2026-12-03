@@ -42,6 +42,7 @@ public class SelectItemsIterator implements Iterator<SelectItem>
 
     private final Iterator<UIComponent> _children;
     private Iterator<?> _nestedItems;
+    private boolean _nestedItemsFromMap;
     private SelectItem _nextItem;
     private UIComponent _currentComponent;
     private UISelectItems _currentUISelectItems;
@@ -71,6 +72,7 @@ public class SelectItemsIterator implements Iterator<SelectItem>
                 return true;
             }
             _nestedItems = null;
+            _nestedItemsFromMap = false;
             _currentComponent = null;
             _currentValue = null;
         }
@@ -149,16 +151,11 @@ public class SelectItemsIterator implements Iterator<SelectItem>
                     _nestedItems = iterable.iterator();
                     return hasNext();
                 }
-                else if (value instanceof Map map1)
+                else if (value instanceof Map<?, ?> map)
                 {
-                    Map<Object, Object> map =map1;
-                    Collection<SelectItem> items = new ArrayList<>(map.size());
-                    for (Map.Entry<Object, Object> entry : map.entrySet())
-                    {
-                        items.add(new SelectItem(entry.getValue(), entry.getKey().toString()));
-                    }
-                    
-                    _nestedItems = items.iterator();
+                    // iterate the entries, so var refers to the Map.Entry (Faces spec issue 772)
+                    _nestedItems = map.entrySet().iterator();
+                    _nestedItemsFromMap = true;
                     return hasNext();
                 }
                 else
@@ -215,7 +212,13 @@ public class SelectItemsIterator implements Iterator<SelectItem>
 
             return VarUtils.executeInScope(_facesContext, var, item, () ->
             {
-                if (item instanceof SelectItem selectItem)
+                if (_nestedItemsFromMap)
+                {
+                    _currentValue = item;
+                    return SelectItemsUtil.createSelectItemFromMapEntry(_currentUISelectItems,
+                            (Map.Entry<?, ?>) item, SelectItem::new);
+                }
+                else if (item instanceof SelectItem selectItem)
                 {
                     _currentValue = null;
                     return SelectItemsUtil.updateSelectItem(_currentUISelectItems, selectItem);

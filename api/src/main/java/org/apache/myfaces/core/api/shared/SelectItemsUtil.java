@@ -70,20 +70,43 @@ public class SelectItemsUtil
     
     public static <S extends SelectItem> S createSelectItem(UIComponent component, Object value, Supplier<S> supplier)
     {
+        return createSelectItem(component, value, null, supplier);
+    }
+
+    /**
+     * Creates a SelectItem for an entry of a Map value of UISelectItems (see Faces spec issue 772):
+     * without itemValue the value is the entry's value, without itemLabel the label is the entry's key
+     * converted to a String, or an empty String for a null key.
+     * The caller is responsible for exposing the entry under the "var" key.
+     */
+    public static <S extends SelectItem> S createSelectItemFromMapEntry(UIComponent component, Map.Entry<?, ?> entry,
+            Supplier<S> supplier)
+    {
+        Object key = entry.getKey();
+        return createSelectItem(component, entry.getValue(), key == null ? "" : key.toString(), supplier);
+    }
+
+    private static <S extends SelectItem> S createSelectItem(UIComponent component, Object value,
+            String defaultLabel, Supplier<S> supplier)
+    {
         // check new params of SelectItems (since 2.0): itemValue, itemLabel, itemDescription,...
-        // Note that according to the spec UISelectItems does not provide Getter and Setter 
+        // Note that according to the spec UISelectItems does not provide Getter and Setter
         // methods for this values, so we have to use the attribute map
         Map<String, Object> attributes = component.getAttributes();
 
         // check the itemValue attribute
         Object itemValue = getItemValue(attributes, value);
 
-        // Spec: When iterating over the select items, toString() 
+        // Spec: When iterating over the select items, toString()
         // must be called on the string rendered attribute values
         Object itemLabel = attributes.get(ATTR_ITEM_LABEL);
         if (itemLabel == null)
         {
-            if (itemValue != null)
+            if (defaultLabel != null)
+            {
+                itemLabel = defaultLabel;
+            }
+            else if (itemValue != null)
             {
                 itemLabel = itemValue.toString();
             }
@@ -189,13 +212,24 @@ public class SelectItemsUtil
         Map<String, Object> attributes = component.getAttributes();
         Object varObject = attributes.get(ATTR_VAR);
         String var = varObject != null ? (String) varObject : "item";
- 
+        boolean mapValue = values instanceof Map;
+
+        // for a Map, CollectionUtils.forEach iterates the Map.Entry instances,
+        // so the entry is exposed under var (Faces spec issue 772)
         CollectionUtils.forEach(values, value ->
         {
             VarUtils.executeInScope(context, var, value, () ->
             {
-                callback.accept(
-                        createSelectItem(component, getItemValue(attributes, value), supplier));
+                S selectItem = mapValue
+                        ? createSelectItemFromMapEntry(component, (Map.Entry<?, ?>) value, supplier)
+                        : createSelectItem(component, value, supplier);
+                if (selectItem instanceof SelectItemGroup)
+                {
+                    // a group has no value of its own: its value is the item that produced it,
+                    // even when itemValue is set (see UISelectItemGroups#getValue())
+                    selectItem.setValue(value);
+                }
+                callback.accept(selectItem);
 
                 return null;
             });
