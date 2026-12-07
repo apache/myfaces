@@ -932,7 +932,7 @@ public abstract class UIComponent
 
     protected abstract FacesContext getFacesContext();
 
-    protected abstract <T extends UIComponent> Renderer<T> getRenderer(FacesContext context);
+    protected abstract Renderer getRenderer(FacesContext context);
 
     /**
      * Note that id, clientId properties
