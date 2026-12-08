@@ -388,6 +388,62 @@ public class DefaultFaceletFactoryPathTest extends FaceletTestCase
                 pass("b.xhtml"), pass("../shared.xhtml"), traversal("../../x.xhtml"), traversal("../../../x.xhtml"),
                 traversal("../../../../app.war/x.xhtml")));
 
+        // A packed WAR: the base is the whole archive, so every path inside it is the application's. A path that
+        // climbs past "!/" leaves the archive (a handler that resolves "../" as text does not stop there), and
+        // that changes the container, which is refused.
+        useBase("jar:file:/srv/app.war!/");
+        check(mismatches, "packed WAR", url("jar:file:/srv/app.war!/views/sub/page.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("../template.xhtml"), pass("../../WEB-INF/templates/t.xhtml"),
+                protectedFile("../../WEB-INF/web.xml"),
+                traversal("../../../x.xhtml"), traversal("../../../../x.xhtml")));
+
+        // A library jar next to the packed WAR: the base covers the WAR archive only, and a path in another archive
+        // is not the application's just because its text below "!/" looks like one. Only the jar's own
+        // "META-INF/resources" root is open to it.
+        check(mismatches, "library jar next to a packed WAR",
+                url("jar:file:/srv/lib.jar!/META-INF/resources/comp/a.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("../shared.xhtml"),
+                traversal("../../WEB-INF/private/x.xhtml"), traversal("../../../x.xhtml"),
+                traversal("../../../../x.xhtml")));
+
+        // A library jar serves Facelets from META-INF/resources, and from one directory per flow or contract. The
+        // flow or contract is the root: a sibling is fine, another flow or contract or the resources are not.
+        check(mismatches, "flow in a library jar",
+                url("jar:file:/srv/lib.jar!/META-INF/flows/libflow/libflow.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("./sibling.xhtml"), pass("sub/c.xhtml"), pass("../libflow/b.xhtml"),
+                traversal("../otherflow/b.xhtml"), traversal("../../resources/shared.xhtml"),
+                traversal("../../../x.xhtml"), traversal("../../../../x.xhtml")));
+        check(mismatches, "contract in a library jar",
+                url("jar:file:/srv/lib.jar!/META-INF/contracts/libcontract/template.xhtml"), Arrays.asList(
+                pass("inner.xhtml"), pass("b.xhtml"), pass("../libcontract/inner.xhtml"),
+                traversal("../othercontract/inner.xhtml"), traversal("../../resources/shared.xhtml"),
+                traversal("../../WEB-INF/private/x.xhtml"), traversal("../../../x.xhtml")));
+        // A flow Facelet without a subdirectory is in no root: it is not a place a library serves Facelets from.
+        check(mismatches, "no flow directory", url("jar:file:/srv/lib.jar!/META-INF/flows/libflow.xhtml"),
+                Arrays.asList(traversal("b.xhtml")));
+        // The last marker decides, so a marker in the name of the jar's directory cannot widen the root.
+        check(mismatches, "marker in the jar's directory",
+                url("jar:file:/srv/META-INF/resources/lib.jar!/META-INF/flows/f1/p.xhtml"), Arrays.asList(
+                pass("b.xhtml"), traversal("../../x.xhtml"), traversal("../f2/b.xhtml")));
+        // Contracts and flows of an exploded application are below its base: the base already allows them.
+        useBase("file:/opt/app/");
+        check(mismatches, "flow of an exploded application",
+                url("file:/opt/app/WEB-INF/classes/META-INF/flows/f1/p.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("../f2/b.xhtml"), pass("../../../../layout.xhtml"),
+                pass("../../../../../x.xhtml"), traversal("../../../../../../x.xhtml")));
+
+        // Only "!/" delimits an archive: a '!' inside a directory name is part of the name, and what lies before it
+        // still belongs to the container.
+        useBase("file:/opt/my!app/x/");
+        check(mismatches, "'!' in a directory name", url("file:/opt/my!app/x/views/page.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("../a.xhtml"), traversal("../../../other!app/x/a.xhtml")));
+
+        // Without a known application base the application cannot be narrowed down, but the resolved path must
+        // still be in the container of the Facelet that declared it.
+        useNoBase();
+        check(mismatches, "unknown base", url("jar:file:/srv/app.war!/views/page.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("../a.xhtml"), traversal("../../a.xhtml"), traversal("../../../a.xhtml")));
+
         Assertions.assertTrue(mismatches.isEmpty(), mismatches.size() + " of the rows are not handled as expected:\n"
                 + String.join("\n", mismatches));
     }
@@ -395,9 +451,20 @@ public class DefaultFaceletFactoryPathTest extends FaceletTestCase
     /** Makes the factory believe the web application is served from the given base URL. */
     private void useBase(String base) throws Exception
     {
+        setBase(Optional.of(url(base)));
+    }
+
+    /** Makes the factory believe the ResourceHandler has no root for the web application. */
+    private void useNoBase() throws Exception
+    {
+        setBase(Optional.empty());
+    }
+
+    private void setBase(Optional<URL> base) throws Exception
+    {
         Field field = DefaultFaceletFactory.class.getDeclaredField("_baseUrl");
         field.setAccessible(true);
-        field.set(factory(), Optional.of(url(base)));
+        field.set(factory(), base);
     }
 
     /** Makes control characters visible in the report. */

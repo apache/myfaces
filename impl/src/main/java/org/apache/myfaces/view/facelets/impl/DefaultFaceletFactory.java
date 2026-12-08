@@ -65,7 +65,16 @@ public final class DefaultFaceletFactory extends FaceletFactory
 {
     private static final long INFINITE_DELAY = -1;
     private static final long NO_CACHE_DELAY = 0;
-    
+
+    /**
+     * The directories a library serves Facelets from, as they appear in the URL of a Facelet. The first is one
+     * root for everything below it; the other two hold one subdirectory per contract or flow, and each of those
+     * is a root of its own, so a flow or contract cannot reach into another.
+     */
+    private static final String RESOURCES_DIR = "/META-INF/resources/";
+    private static final String CONTRACTS_DIR = "/META-INF/contracts/";
+    private static final String FLOWS_DIR = "/META-INF/flows/";
+
     protected static final Logger log = Logger.getLogger(DefaultFaceletFactory.class.getName());
 
     private Optional<URL> _baseUrl;
@@ -268,9 +277,11 @@ public final class DefaultFaceletFactory extends FaceletFactory
      * "jar:http://host/x.jar!/..." or "foo.properties?.xhtml" pass the text checks and open something else
      * (traversal, SSRF, suffix bypass). A path starting with "//" is not rejected: it is an absolute path that
      * the ResourceHandler looks up inside the web application, never a network-path reference.</li>
-     * <li>Containment ({@code escapesApplication}): a relative path with "../" must not climb out of the web
-     * application (or, for a library jar, out of its "META-INF/resources" root). Absolute paths need no such
-     * check: the container scopes them to the web application.</li>
+     * <li>Containment ({@code escapesApplication}): a relative path with "../" must stay in the container (the
+     * archive, or the file system tree) of the Facelet that declared it, and inside the web application or, for a
+     * library jar, inside its resource root: "META-INF/resources", or the contract or flow directory below
+     * "META-INF/contracts" or "META-INF/flows" the Facelet is in. Absolute paths need no such check: the
+     * container scopes them to the web application.</li>
      * <li>Suffix ({@code mappingAllowed}): only Facelet suffixes (plus
      * {@link MyfacesConfig#FACELETS_ADDITIONAL_ALLOWED_FILES}) can be included, or a Facelet could read arbitrary
      * files (properties, keystores, class files) as markup.</li>
@@ -280,9 +291,18 @@ public final class DefaultFaceletFactory extends FaceletFactory
      * precaution, unless listed by their exact name in the additional allowed files. This is a block list: a
      * configuration file with another name is not covered by it.</li>
      * </ol>
-     * The resolved URL stays in the container and archive of the source by construction, not by a comparison:
-     * the authored path cannot contain ':' or "!/", and a leading '/' takes the absolute route, so only the path
-     * of the source URL can change.
+     * Containment relies on two facts, and the second is checked, not assumed:
+     * <ul>
+     * <li>The authored path has no ':' and no "!/" ({@code validateAuthoredPath}), and a leading '/' takes the
+     * absolute route. Resolving it against the source can therefore only change the path of the source URL: it
+     * cannot name another scheme, host or archive.</li>
+     * <li>Such a path can still consume the archive delimiter of the source with enough "../", on a handler that
+     * resolves them as text. The container (the part of the path before the first "!/") of the result must
+     * therefore equal that of the source, and the result is compared only after that. See
+     * {@code escapesApplication}.</li>
+     * </ul>
+     * The application base is only used for a Facelet in the application's own container. A Facelet in a library
+     * jar is not bounded by it, since its archive paths can look like the application's ("/WEB-INF/...").
      * <p>
      * The UnitTest project stage uses synthetic paths: only the first check runs there, the others are skipped.
      * @param context FacesContext
@@ -351,12 +371,35 @@ public final class DefaultFaceletFactory extends FaceletFactory
     // Path-validation helpers
 
     /**
-     * Returns true if a relative path resolved to a place outside the application: neither below the application
-     * base nor, for a Facelet in a library jar, below the "META-INF/resources" root of the source.
+     * Returns true if a relative path resolved to a place outside the application. The rules, in order:
+     * <ol>
+     * <li>The result must be in the same container as what it was resolved from (the source Facelet, or the
+     * application base when there is no source), see {@link #getContainer(URL)}.</li>
+     * <li>Without an application base there is nothing further to compare against.</li>
+     * <li>A Facelet of the application (same container as the base) may reach anything below the base.</li>
+     * <li>Any other Facelet, such as one in a library jar, may only reach its own resource root, see
+     * {@link #getResourceRoot(URL)}. The base is no use to it: an archive's own paths can look like the
+     * application's ("/WEB-INF/..."), and only the container tells them apart.</li>
+     * </ol>
      */
     private boolean escapesApplication(URL source, URL resolved)
     {
-        if (isWithinBase(resolved))
+        URL base = getBaseUrl();
+        URL origin = source != null ? source : base;
+        if (origin == null)
+        {
+            return false;
+        }
+        if (!getContainer(origin).equals(getContainer(resolved)))
+        {
+            return true;
+        }
+        if (base == null)
+        {
+            return false;
+        }
+        boolean sourceInApplication = source == null || getContainer(base).equals(getContainer(source));
+        if (sourceInApplication && isBelow(base, resolved))
         {
             return false;
         }
@@ -460,59 +503,89 @@ public final class DefaultFaceletFactory extends FaceletFactory
         return BLOCKED_FILES.contains(fileName.toLowerCase(Locale.ROOT));
     }
 
-    /** Verifies that resolved URL is contained within the application base. */
-    private boolean isWithinBase(URL resolved)
+    /**
+     * Returns what holds the resource: the part of the URL path before the first archive delimiter "!/", or the
+     * empty string for a URL that is not in an archive (file:, vfs:, jndi:, ...). No protocol names are involved,
+     * and the protocol itself is not compared: a handler may spell the same archive "jar:" or "wsjar:", or hand
+     * out a different scheme for a directory than for a file in it. Only "!/" counts, so a '!' inside a directory
+     * name is part of that name.
+     */
+    private static String getContainer(URL url)
     {
-        URL base = getBaseUrl();
-        if (base == null)
-        {
-            return true;
-        }
-        
-        // Compare path components (scheme-agnostic): extract path after "!" for jar URLs
-        String basePath = extractResourcePath(base.toExternalForm());
-        String resolvedPath = extractResourcePath(resolved.toExternalForm());
-        
+        String path = url.getPath();
+        int delimiter = path.indexOf("!/");
+        return delimiter < 0 ? "" : path.substring(0, delimiter);
+    }
+
+    /** Returns the path inside the container: the part of the URL path from the archive delimiter on. */
+    private static String getPathInContainer(URL url)
+    {
+        String path = url.getPath();
+        int delimiter = path.indexOf("!/");
+        return delimiter < 0 ? path : path.substring(delimiter + 1);
+    }
+
+    /** Verifies that the resolved URL is below the directory of the base. The caller compares the containers. */
+    private static boolean isBelow(URL base, URL resolved)
+    {
+        String basePath = getPathInContainer(base);
         if (!basePath.endsWith("/"))
         {
             basePath = basePath + "/";
         }
-        return resolvedPath.startsWith(basePath);
+        return getPathInContainer(resolved).startsWith(basePath);
     }
     
     /**
-     * Verifies that resolved URL stays within the same "META-INF/resources" root as the source URL.
-     * Adde under MYFACES-4780
+     * Verifies that the resolved URL stays within the resource root of the source URL, see
+     * {@link #getResourceRoot(URL)}. Added under MYFACES-4780
      */
     private boolean isWithinResourceRoot(URL source, URL resolved)
     {
-        String marker = "/META-INF/resources/";
-        String sourceStr = source.toExternalForm();
-        int idx = sourceStr.indexOf(marker);
-        if (idx < 0)
-        {
-            return false;
-        }
-        String root = sourceStr.substring(0, idx + marker.length());
-        return resolved.toExternalForm().startsWith(root);
+        String root = getResourceRoot(source);
+        return root != null && resolved.toExternalForm().startsWith(root);
     }
 
-    /** Extract the in-archive path from jar/wsjar/file URLs (path after "!" for jar URLs). */
-    private String extractResourcePath(String urlStr)
+    /**
+     * Returns the resource root a library Facelet lives in, as a URL prefix ending in '/', or null if it lives in
+     * none. The root depends on the URL of the Facelet alone: nothing that varies per request (locale, active
+     * contracts) may decide how far a relative path can reach.
+     * <ul>
+     * <li>"META-INF/resources": the directory itself</li>
+     * <li>"META-INF/contracts" and "META-INF/flows": the contract or flow subdirectory the Facelet is in</li>
+     * </ul>
+     * Where a URL holds more than one of these markers the last one decides, which is the narrowest root. The
+     * three are the directories this implementation serves library Facelets from. A fourth has to be added here,
+     * or a Facelet in it can only reach what the application base allows.
+     */
+    private static String getResourceRoot(URL source)
     {
-        int jarSep = urlStr.indexOf('!');
-        if (jarSep >= 0)
+        String url = source.toExternalForm();
+        String root = null;
+        int innermost = -1;
+
+        for (String marker : new String[] {RESOURCES_DIR, CONTRACTS_DIR, FLOWS_DIR})
         {
-            // jar: or wsjar: URL — extract path after "!"
-            return urlStr.substring(jarSep + 1);
+            int start = url.lastIndexOf(marker);
+            if (start <= innermost)
+            {
+                continue;
+            }
+            int end = start + marker.length();
+            if (!RESOURCES_DIR.equals(marker))
+            {
+                // the root is the named subdirectory, so there must be a Facelet below it
+                end = url.indexOf('/', end);
+                if (end < 0)
+                {
+                    continue;
+                }
+                end++;
+            }
+            innermost = start;
+            root = url.substring(0, end);
         }
-        // Regular file: URL — extract path component
-        int fileIdx = urlStr.indexOf("file:");
-        if (fileIdx >= 0)
-        {
-            return urlStr.substring(fileIdx + 5);
-        }
-        return urlStr;
+        return root;
     }
 
     /**
