@@ -24,6 +24,7 @@ import java.net.URL;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -74,6 +75,7 @@ public final class DefaultFaceletFactory extends FaceletFactory
     private Map<String, URL> _relativeLocations;
     private Map<String, Boolean> _managedFacelet;
     private volatile Set<String> _allowedSuffixes;
+    private volatile Set<String> _additionalAllowedFiles;
     
     private FaceletCache<Facelet> _faceletCache;
     private AbstractFaceletCache<Facelet> _abstractFaceletCache;
@@ -256,9 +258,33 @@ public final class DefaultFaceletFactory extends FaceletFactory
     }
 
     /**
-     * Resolves a path to a URL, validating scheme, traversal, and extension.
-     * Absolute paths (starting with '/') are resolved via ExternalContext;
-     * relative paths are resolved against the source URL.
+     * Resolves a path to a URL. Absolute paths (starting with '/') are resolved via ExternalContext, relative
+     * paths against the source URL.
+     * <p>
+     * The checks run in this order, and each one closes a different hole:
+     * <ol>
+     * <li>{@code validateAuthoredPath}: the authored path is a path, never a URL. The checks below compare URL
+     * text, so the text must be what the file/jar handlers will open. Without it "%2e%2e/",
+     * "jar:http://host/x.jar!/..." or "foo.properties?.xhtml" pass the text checks and open something else
+     * (traversal, SSRF, suffix bypass). A path starting with "//" is not rejected: it is an absolute path that
+     * the ResourceHandler looks up inside the web application, never a network-path reference.</li>
+     * <li>Containment ({@code escapesApplication}): a relative path with "../" must not climb out of the web
+     * application (or, for a library jar, out of its "META-INF/resources" root). Absolute paths need no such
+     * check: the container scopes them to the web application.</li>
+     * <li>Suffix ({@code mappingAllowed}): only Facelet suffixes (plus
+     * {@link MyfacesConfig#FACELETS_ADDITIONAL_ALLOWED_FILES}) can be included, or a Facelet could read arbitrary
+     * files (properties, keystores, class files) as markup.</li>
+     * <li>Known configuration file ({@code isProtectedResource}): an application may register ".xml" as a
+     * Facelet suffix, which would make web.xml, log4j2.xml and other XML configuration includable. The suffix
+     * check cannot tell those apart from real Facelets, so the well-known file names are refused as an extra
+     * precaution, unless listed by their exact name in the additional allowed files. This is a block list: a
+     * configuration file with another name is not covered by it.</li>
+     * </ol>
+     * The resolved URL stays in the container and archive of the source by construction, not by a comparison:
+     * the authored path cannot contain ':' or "!/", and a leading '/' takes the absolute route, so only the path
+     * of the source URL can change.
+     * <p>
+     * The UnitTest project stage uses synthetic paths: only the first check runs there, the others are skipped.
      * @param context FacesContext
      * @param source base URL for relative resolution
      * @param path path to resolve
@@ -267,89 +293,172 @@ public final class DefaultFaceletFactory extends FaceletFactory
      */
     public URL resolveURL(FacesContext context, URL source, String path) throws IOException
     {
-        if (!isAllowedScheme(path))
-        {
-            throw new InvalidFileException(InvalidFileException.Reason.DISALLOWED_SCHEME,
-                    "Remote or disallowed scheme in path: " + path);
-        }
+        validateAuthoredPath(path);
+
+        boolean absolute = path.startsWith("/");
+        boolean viaSourceUrl = !absolute && source != null;
 
         URL resolved;
-        String normalizedPath;
-        boolean absoluteContextPath = path.startsWith("/");
-
-        if (absoluteContextPath)
+        if (viaSourceUrl)
         {
-            // Absolute context-relative path via ExternalContext (scoped to WAR by container)
-            context.getAttributes().put(LAST_RESOURCE_RESOLVED, null);
-            resolved = resolveURL(context, path);
-            if (resolved == null)
-            {
-                throw new FileNotFoundException(path + " Not Found in ExternalContext as a Resource");
-            }
-            normalizedPath = path;
+            resolved = new URL(source, path);
         }
         else
         {
-            // Relative path resolved against source URL
-            if (source == null)
+            if (absolute)
             {
-                // Fall back to ExternalContext if no base URL available
-                resolved = resolveURL(context, path);
-                if (resolved == null)
-                {
-                    throw new FileNotFoundException("Cannot resolve relative path '" + path);
-                }
-                normalizedPath = path;
+                // getFacelet() reads this to decide whether the result is cached in _relativeLocations
+                context.getAttributes().put(LAST_RESOURCE_RESOLVED, null);
             }
-            else
+            // Absolute paths are scoped to the web application by the container. A relative path without a
+            // source Facelet falls back to the ExternalContext too.
+            resolved = resolveURL(context, path);
+            if (resolved == null)
             {
-                resolved = new URL(source, path);
-                normalizedPath = resolved.getPath();
+                throw new FileNotFoundException("Cannot resolve path '" + path + "'");
             }
         }
 
-        // Skip validation in UnitTest stage (uses synthetic paths)
-        if (context.isProjectStage(ProjectStage.UnitTest))
+        if (!context.isProjectStage(ProjectStage.UnitTest))
         {
-            return resolved;
+            String checkedPath = viaSourceUrl ? resolved.getPath() : path;
+            validateResolved(context, source, path, checkedPath, resolved, absolute);
         }
+        return resolved;
+    }
 
-        // Traversal guard: relative paths must stay within base (absolute paths already scoped by container)
-        if (!absoluteContextPath
-                && !isWithinBase(resolved)
-                && (source == null || !isWithinResourceRoot(source, resolved)))
+    /** Containment, suffix and known-configuration checks, in this order. Throws on the first one that fails. */
+    private void validateResolved(FacesContext context, URL source, String path, String checkedPath,
+            URL resolved, boolean absolute) throws InvalidFileException
+    {
+        if (!absolute && escapesApplication(source, resolved))
         {
             throw new InvalidFileException(InvalidFileException.Reason.PATH_TRAVERSAL,
                     "Path escapes application base: " + path);
         }
-
-        // Extension must be a configured Facelet suffix
-        if (!mappingAllowed(context, normalizedPath))
+        if (!mappingAllowed(context, checkedPath))
         {
             throw new InvalidFileException(InvalidFileException.Reason.INVALID_EXTENSION,
                     "Invalid path provided: " + path);
         }
-
-        return resolved;
+        if (isProtectedResource(context, checkedPath, resolved))
+        {
+            throw new InvalidFileException(InvalidFileException.Reason.PROTECTED_RESOURCE,
+                    "Protected resource: " + path);
+        }
     }
 
-    // Path-validation helpers    
-    private static final Set<String> ALLOWED_SCHEMES = Set.of(
-                        "file","jar","wsjar","zip");
+    // Path-validation helpers
 
-    /** Returns true for relative/container schemes; false for all others */
-    private boolean isAllowedScheme(String path)
+    /**
+     * Returns true if a relative path resolved to a place outside the application: neither below the application
+     * base nor, for a Facelet in a library jar, below the "META-INF/resources" root of the source.
+     */
+    private boolean escapesApplication(URL source, URL resolved)
     {
-        int colon = path.indexOf(':');
-
-        if (colon < 1)
+        if (isWithinBase(resolved))
         {
-            return true; // relative path
+            return false;
         }
+        return source == null || !isWithinResourceRoot(source, resolved);
+    }
 
-        String scheme = path.substring(0, colon).toLowerCase();
-        return ALLOWED_SCHEMES.contains(scheme);
-    } 
+    /**
+     * Returns true if the path is a well-known configuration file (web.xml, ...) that is not listed by its exact
+     * name in the additional allowed files. Both the authored and the resolved path are checked, since the
+     * resolved URL may differ from the authored path.
+     */
+    private boolean isProtectedResource(FacesContext context, String normalizedPath, URL resolved)
+    {
+        boolean blockedName = isBlockedFile(normalizedPath) || isBlockedFile(resolved.getPath());
+        return blockedName && !isAdditionalAllowedName(context, normalizedPath);
+    }
+
+    /**
+     * Rejects an authored path (e.g. the value of ui:include src) that is not a plain path.
+     * <p>
+     * The containment checks below compare URL <em>text</em>, but the file/jar handlers later decode that
+     * text (percent escapes, "jar:" nesting, ...). Anything that makes the two views differ is rejected here,
+     * so the text that was checked is the text that is opened:
+     * <ul>
+     * <li>a scheme (any ':'), e.g. "file:", "jar:http://...": the path is never a URL</li>
+     * <li>an archive delimiter "!/"</li>
+     * <li>'%' (encoded dots/slashes such as "%2e%2e") and backslashes</li>
+     * <li>'?', '#' and ';': URL based resolution drops a query or fragment while the absolute and no-source
+     * routes keep it as part of the name, so the suffix of "foo.xhtml?x=.xml" would depend on the route. A ';'
+     * starts a path parameter ("web.xml;.xhtml", "WEB-INF;x/web.xml") that servlet containers strip before they
+     * map the path to a file, but "file:" URLs keep as part of the name</li>
+     * <li>control characters</li>
+     * <li>a segment made only of dots/blanks other than "." and ".." (aliases of ".." on some file systems)</li>
+     * </ul>
+     * The characters are checked first, then the segments, so a path with both a scheme and a dots-only segment
+     * is reported as a scheme. Messages never echo the path, since it has not been validated yet.
+     */
+    private static void validateAuthoredPath(String path) throws InvalidFileException
+    {
+        Assert.notNull(path, "path");
+        for (int i = 0; i < path.length(); i++)
+        {
+            char c = path.charAt(i);
+            if (c == ':' || (c == '!' && path.startsWith("!/", i)))
+            {
+                throw new InvalidFileException(InvalidFileException.Reason.DISALLOWED_SCHEME,
+                        "Remote or disallowed scheme or archive delimiter in path at index " + i);
+            }
+            if (isIllegalPathChar(c))
+            {
+                throw new InvalidFileException(InvalidFileException.Reason.PATH_TRAVERSAL,
+                        "Illegal character in path at index " + i);
+            }
+        }
+        for (String segment : path.split("/", -1))
+        {
+            if (isDotOrBlankAlias(segment))
+            {
+                throw new InvalidFileException(InvalidFileException.Reason.PATH_TRAVERSAL,
+                        "Invalid path segment");
+            }
+        }
+    }
+
+    /** '%', '?', '#', ';', backslash and control characters. */
+    private static boolean isIllegalPathChar(char c)
+    {
+        return c == '%' || c == '?' || c == '#' || c == ';' || c == '\\' || c < 0x20 || c == 0x7F;
+    }
+
+    /** Only dots and blanks, but not "." or "..": an alias of ".." on some file systems. */
+    private static boolean isDotOrBlankAlias(String segment)
+    {
+        return !segment.isEmpty() && !segment.equals(".") && !segment.equals("..")
+                && segment.chars().allMatch(ch -> ch == '.' || ch == ' ');
+    }
+
+    /**
+     * Names (lower case) of well-known XML configuration and deployment files. They are refused even when ".xml"
+     * is registered as a Facelet suffix, which would otherwise let a Facelet read them. Only the file name is
+     * compared, wherever the file is located.
+     */
+    private static final Set<String> BLOCKED_FILES = Set.of(
+            "web.xml", "web-fragment.xml", "faces-config.xml", "beans.xml", "persistence.xml", "orm.xml",
+            "validation.xml", "context.xml", "application.xml", "ejb-jar.xml", "weblogic.xml", "jboss-web.xml",
+            "jboss-deployment-structure.xml", "glassfish-web.xml", "sun-web.xml", "jetty-web.xml", "jetty-env.xml",
+            "ibm-web-ext.xml", "ibm-web-bnd.xml", "log4j.xml", "log4j2.xml", "logback.xml", "hibernate.cfg.xml",
+            "applicationcontext.xml");
+
+    /**
+     * Returns true if the last segment of the path is the name of a well-known configuration file. The
+     * comparison ignores case, since the file systems of Windows and macOS do.
+     */
+    private static boolean isBlockedFile(String path)
+    {
+        if (path == null)
+        {
+            return false;
+        }
+        String fileName = path.substring(path.lastIndexOf('/') + 1);
+        return BLOCKED_FILES.contains(fileName.toLowerCase(Locale.ROOT));
+    }
 
     /** Verifies that resolved URL is contained within the application base. */
     private boolean isWithinBase(URL resolved)
@@ -406,7 +515,10 @@ public final class DefaultFaceletFactory extends FaceletFactory
         return urlStr;
     }
 
-    /** Returns true if normalizedPath ends with a configured Facelet extension. */
+    /**
+     * Returns true if normalizedPath ends with a configured Facelet extension, or matches one of the entries
+     * of {@link MyfacesConfig#FACELETS_ADDITIONAL_ALLOWED_FILES}.
+     */
     private boolean mappingAllowed(FacesContext context, String normalizedPath)
     {
         if (normalizedPath == null || normalizedPath.isEmpty())
@@ -414,20 +526,78 @@ public final class DefaultFaceletFactory extends FaceletFactory
             return false;
         }
         int dotIndex = normalizedPath.lastIndexOf('.');
-        if (dotIndex < 0)
+        if (dotIndex >= 0 && getAllowedSuffixes(context).contains(normalizedPath.substring(dotIndex)))
         {
-            return false;
+            return true;
         }
-        String ext = normalizedPath.substring(dotIndex);
-
-        if (!getAllowedSuffixes(context).contains(ext))
-        {
-            return false;
-        }
-        return true;
+        return isAdditionalAllowedFile(context, normalizedPath);
     }
 
-    /** Suffixes always accepted in addition to the configured Facelet suffixes and view mappings. */
+    /**
+     * Returns true if the last segment of the path matches an entry of the additional allowed files:
+     * "*.ext" matches by extension, any other entry is an exact file name. Matching is case sensitive.
+     */
+    private boolean isAdditionalAllowedFile(FacesContext context, String normalizedPath)
+    {
+        if (isAdditionalAllowedName(context, normalizedPath))
+        {
+            return true;
+        }
+        Set<String> additional = getAdditionalAllowedFiles(context);
+        String fileName = normalizedPath.substring(normalizedPath.lastIndexOf('/') + 1);
+        int dotIndex = fileName.lastIndexOf('.');
+        return dotIndex >= 0 && additional.contains("*" + fileName.substring(dotIndex));
+    }
+
+    /**
+     * Returns true if the last segment of the path is listed by its exact name in the additional allowed files.
+     * An extension pattern ("*.xml") does not count: it would lift the block of web.xml and every other
+     * well-known configuration file with it. Matching is case sensitive.
+     */
+    private boolean isAdditionalAllowedName(FacesContext context, String normalizedPath)
+    {
+        String fileName = normalizedPath.substring(normalizedPath.lastIndexOf('/') + 1);
+        return !fileName.isEmpty() && getAdditionalAllowedFiles(context).contains(fileName);
+    }
+
+    /** Returns cached set of "*.ext" patterns and exact file names from the additional allowed files param. */
+    private Set<String> getAdditionalAllowedFiles(FacesContext context)
+    {
+        if (_additionalAllowedFiles == null)
+        {
+            Set<String> allowed = new HashSet<>();
+            for (String entry : MyfacesConfig.getCurrentInstance(context).getFaceletsAdditionalAllowedFiles())
+            {
+                entry = entry.trim();
+                boolean extensionPattern = entry.length() > 2 && entry.startsWith("*.")
+                        && entry.indexOf('*', 1) < 0;
+                boolean fileName = !entry.isEmpty() && entry.indexOf('*') < 0;
+                if ((extensionPattern || fileName) && entry.indexOf('/') < 0 && entry.indexOf('\\') < 0)
+                {
+                    allowed.add(entry);
+                }
+                else if (!entry.isEmpty())
+                {
+                    log.warning("Ignoring invalid entry '" + entry + "' in "
+                            + MyfacesConfig.FACELETS_ADDITIONAL_ALLOWED_FILES
+                            + ": expected a file name like 'abc.txt' or an extension pattern like '*.jpg'");
+                }
+            }
+            if (!allowed.isEmpty())
+            {
+                log.warning(MyfacesConfig.FACELETS_ADDITIONAL_ALLOWED_FILES + " is set to " + allowed
+                        + ": files matching these entries can be included from a Facelet. A well-known"
+                        + " configuration file (web.xml, ...) is included only if it is listed by its exact name,"
+                        + " an extension pattern does not lift its block. Make sure this is intended.");
+            }
+            _additionalAllowedFiles = allowed;
+        }
+        return _additionalAllowedFiles;
+    }
+
+    /**
+     * Suffixes always accepted in addition to the configured Facelet suffixes and view mappings.
+     */
     private static final Set<String> DEFAULT_ALLOWED_SUFFIXES = Set.of(".html", ".jsf", ".faces", ".xhtml");
 
     /** Returns cached set of allowed Facelet suffixes built from init parameters. */
