@@ -313,6 +313,12 @@ public final class DefaultFaceletFactory extends FaceletFactory
      */
     public URL resolveURL(FacesContext context, URL source, String path) throws IOException
     {
+        if (log.isLoggable(Level.FINE))
+        {
+            // The path is authored and not validated yet: control characters are replaced so it cannot forge a line
+            log.fine("Resolving include path '" + (path == null ? null : path.replaceAll("\\p{Cntrl}", "?"))
+                    + "' from source " + source);
+        }
         validateAuthoredPath(path);
 
         boolean absolute = path.startsWith("/");
