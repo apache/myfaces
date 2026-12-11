@@ -18,6 +18,7 @@
  */
 package org.apache.myfaces.view.facelets.impl;
 
+import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URL;
@@ -78,6 +79,7 @@ public final class DefaultFaceletFactory extends FaceletFactory
     protected static final Logger log = Logger.getLogger(DefaultFaceletFactory.class.getName());
 
     private Optional<URL> _baseUrl;
+    private Optional<URL> _realPathRootUrl;
     private Compiler _compiler;
     private Map<String, DefaultFacelet> _compositeComponentMetadataFacelets;
     private long _refreshPeriod;
@@ -164,6 +166,35 @@ public final class DefaultFaceletFactory extends FaceletFactory
         return _compiler;
     }
     
+    /**
+     * Returns the directory of the web application on the disk as a file: URL, or null if the application is not
+     * on the disk (getRealPath("/") is null). The URL of the root can have another scheme than the URLs of the
+     * Facelets in it, for example a root that is not a "file:" URL (such as "jndi:", "vfs:" or "wsjar:") while the
+     * Facelets are "file:" URLs, so the path of {@link #getBaseUrl()} is no prefix of theirs. This is a second root
+     * for the Facelets of the application, never a replacement for the first.
+     */
+    private URL getRealPathRootUrl()
+    {
+        if (_realPathRootUrl == null)
+        {
+            URL url = null;
+            String realPath = FacesContext.getCurrentInstance().getExternalContext().getRealPath("/");
+            if (realPath != null)
+            {
+                try
+                {
+                    url = new File(realPath).getCanonicalFile().toURI().toURL();
+                }
+                catch (IOException e)
+                {
+                    log.log(Level.FINE, "No real path root for " + realPath, e);
+                }
+            }
+            _realPathRootUrl = Optional.ofNullable(url);
+        }
+        return _realPathRootUrl.orElse(null);
+    }
+
     private URL getBaseUrl()
     {
         if (_baseUrl == null)
@@ -404,12 +435,26 @@ public final class DefaultFaceletFactory extends FaceletFactory
         {
             return false;
         }
-        boolean sourceInApplication = source == null || getContainer(base).equals(getContainer(source));
-        if (sourceInApplication && isBelow(base, resolved))
+        if (isBelowRootOfSource(base, source, resolved))
+        {
+            return false;
+        }
+        URL realPathRoot = getRealPathRootUrl();
+        if (realPathRoot != null && isBelowRootOfSource(realPathRoot, source, resolved))
         {
             return false;
         }
         return source == null || !isWithinResourceRoot(source, resolved);
+    }
+
+    /**
+     * Returns true if the Facelet is in the container of the root (no source: it is the root itself) and the
+     * resolved URL is below the root.
+     */
+    private static boolean isBelowRootOfSource(URL root, URL source, URL resolved)
+    {
+        boolean sourceInRoot = source == null || getContainer(root).equals(getContainer(source));
+        return sourceInRoot && isBelow(root, resolved);
     }
 
     /**
