@@ -19,10 +19,13 @@
 package org.apache.myfaces.view.facelets.impl;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.util.Optional;
 
 import jakarta.faces.application.ProjectStage;
@@ -137,6 +140,36 @@ public class DefaultFaceletFactoryRealPathRootTest extends FaceletTestCase
         assertRefused(source, "../../../x.xhtml");
         assertRefused(source, "../../../" + rootName + "-other/x.xhtml");
         assertRefused(source, "../../../../../../../../../../../../../../../../outside.xhtml");
+    }
+
+    /**
+     * Containers build the URLs of the Facelets with File.toURI(), which keeps non-ASCII characters as they are,
+     * where Path.toUri() percent-encodes them. The root must be spelled like the Facelets.
+     */
+    @Test
+    public void testTheRealPathRootWithNonAsciiCharactersMatchesTheFaceletUrls() throws Exception
+    {
+        setProjectStage(ProjectStage.Development);
+        useNonFileBase();
+        File root;
+        try
+        {
+            root = Files.createTempDirectory("\u00e4pp").toFile();
+        }
+        catch (InvalidPathException | IOException e)
+        {
+            Assumptions.assumeTrue(false, "the file system cannot hold a non-ASCII directory name: " + e);
+            return;
+        }
+        root.deleteOnExit();
+        servletContext.setDocumentRoot(root);
+        String realRoot = facesContext.getExternalContext().getRealPath("/");
+        Assertions.assertNotNull(realRoot);
+        URL source = facelet(realRoot, "views/sub/a.xhtml");
+
+        assertAllowed(source, "b.xhtml");
+        assertAllowed(source, "../../x.xhtml");
+        assertRefused(source, "../../../x.xhtml");
     }
 
     @Test
