@@ -444,6 +444,13 @@ public class DefaultFaceletFactoryPathTest extends FaceletTestCase
         check(mismatches, "unknown base", url("jar:file:/srv/app.war!/views/page.xhtml"), Arrays.asList(
                 pass("b.xhtml"), pass("../a.xhtml"), traversal("../../a.xhtml"), traversal("../../../a.xhtml")));
 
+        // A source that is not in an archive has no container to confine it, so without a base only the directory of
+        // the Facelet is known: siblings are fine, and so is anything below that directory, but nothing above it.
+        check(mismatches, "unknown base, file: source", url("file:/srv/app/views/sub/page.xhtml"), Arrays.asList(
+                pass("b.xhtml"), pass("./b.xhtml"), pass("deeper/b.xhtml"),
+                traversal("../a.xhtml"), traversal("../../a.xhtml"), traversal("../../../outside.xhtml"),
+                traversal("../../../../outside.xhtml"), traversal("../../../../../../../../outside.xhtml")));
+
         Assertions.assertTrue(mismatches.isEmpty(), mismatches.size() + " of the rows are not handled as expected:\n"
                 + String.join("\n", mismatches));
     }

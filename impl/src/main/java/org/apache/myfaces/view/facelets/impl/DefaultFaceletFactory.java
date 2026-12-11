@@ -410,11 +410,14 @@ public final class DefaultFaceletFactory extends FaceletFactory
      * <ol>
      * <li>The result must be in the same container as what it was resolved from (the source Facelet, or the
      * application base when there is no source), see {@link #getContainer(URL)}.</li>
-     * <li>Without an application base there is nothing further to compare against.</li>
-     * <li>A Facelet of the application (same container as the base) may reach anything below the base.</li>
+     * <li>A Facelet of the application (same container as the base) may reach anything below the base, or below
+     * the real path of the application.</li>
      * <li>Any other Facelet, such as one in a library jar, may only reach its own resource root, see
      * {@link #getResourceRoot(URL)}. The base is no use to it: an archive's own paths can look like the
      * application's ("/WEB-INF/..."), and only the container tells them apart.</li>
+     * <li>Without an application base (the ResourceHandler has no URL for "/") a Facelet in an archive is
+     * confined by its container. A Facelet that is not in an archive has no container to confine it, since a
+     * file system is one container, so it may only reach what is below its own directory.</li>
      * </ol>
      */
     private boolean escapesApplication(URL source, URL resolved)
@@ -429,11 +432,7 @@ public final class DefaultFaceletFactory extends FaceletFactory
         {
             return true;
         }
-        if (base == null)
-        {
-            return false;
-        }
-        if (isBelowRootOfSource(base, source, resolved))
+        if (base != null && isBelowRootOfSource(base, source, resolved))
         {
             return false;
         }
@@ -442,7 +441,28 @@ public final class DefaultFaceletFactory extends FaceletFactory
         {
             return false;
         }
-        return source == null || !isWithinResourceRoot(source, resolved);
+        if (source == null)
+        {
+            return true;
+        }
+        if (isWithinResourceRoot(source, resolved))
+        {
+            return false;
+        }
+        if (base != null)
+        {
+            return true;
+        }
+        // Without a base only a Facelet that is not in an archive is left unconfined: its directory is all there is
+        return getContainer(source).isEmpty() && !isBelowDirectoryOf(source, resolved);
+    }
+
+    /** Returns true if the resolved URL is below the directory of the source: its path minus the last segment. */
+    private static boolean isBelowDirectoryOf(URL source, URL resolved)
+    {
+        String sourcePath = getPathInContainer(source);
+        String directory = sourcePath.substring(0, sourcePath.lastIndexOf('/') + 1);
+        return getPathInContainer(resolved).startsWith(directory);
     }
 
     /**
