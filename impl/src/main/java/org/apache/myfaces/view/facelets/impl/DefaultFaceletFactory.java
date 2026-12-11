@@ -22,6 +22,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.InvalidPathException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -182,9 +183,9 @@ public final class DefaultFaceletFactory extends FaceletFactory
             {
                 try
                 {
-                    url = new File(realPath).getCanonicalFile().toURI().toURL();
+                    url = new File(realPath).getAbsoluteFile().toPath().normalize().toUri().toURL();
                 }
-                catch (IOException e)
+                catch (IOException | InvalidPathException e)
                 {
                     log.log(Level.FINE, "No real path root for " + realPath, e);
                 }
