@@ -29,6 +29,7 @@ import jakarta.faces.application.ProjectStage;
 import org.apache.myfaces.context.InvalidFileException;
 import org.apache.myfaces.view.facelets.FaceletTestCase;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -80,11 +81,31 @@ public class DefaultFaceletFactoryRealPathRootTest extends FaceletTestCase
         Assertions.assertNotNull(factory().resolveURL(facesContext, source, path), path);
     }
 
+    /**
+     * The containment check has to be what refuses the path. The check of the authored path runs first and has the
+     * same reason for some characters, so the reason alone could not tell the two apart.
+     */
     private void assertRefused(URL source, String path)
     {
         InvalidFileException e = Assertions.assertThrows(InvalidFileException.class,
                 () -> factory().resolveURL(facesContext, source, path), path);
         Assertions.assertEquals(InvalidFileException.Reason.PATH_TRAVERSAL, e.getReason(), path);
+        Assertions.assertTrue(e.getMessage().startsWith("Path escapes application base"),
+                "refused by another check than the containment: " + e.getMessage());
+    }
+
+    /** Whether the path passes the check of the authored path: no ':', '%', '?', '#', ';', '\', control or "!/". */
+    private static boolean canBeAuthored(String path)
+    {
+        for (int i = 0; i < path.length(); i++)
+        {
+            char c = path.charAt(i);
+            if (c == ':' || c == '%' || c == '?' || c == '#' || c == ';' || c == '\\' || c < 0x20 || c == 0x7F)
+            {
+                return false;
+            }
+        }
+        return !path.contains("!/");
     }
 
     @Test
@@ -142,8 +163,16 @@ public class DefaultFaceletFactoryRealPathRootTest extends FaceletTestCase
         Assertions.assertNotNull(realRoot);
         URL source = new URL(null, "jar:file:/srv/lib.jar!/META-INF/resources/comp/a.xhtml", HANDLER);
 
-        // inside the jar the path of this entry is the real path of the root, but it is another container
-        String lookalike = "../../../" + realRoot.substring(1) + "/evil.xhtml";
+        // inside the jar the path of this entry is the real path of the root, but it is another container.
+        // The path of the canonical root as a URL path: /opt/app/ or /C:/dev/app/ (the factory compares this one)
+        String rootPath = new File(realRoot).getCanonicalFile().toURI().getPath();
+        if (!rootPath.endsWith("/"))
+        {
+            rootPath += "/";
+        }
+        Assumptions.assumeTrue(canBeAuthored(rootPath),
+                "the real path cannot be written as an include path (a drive letter, for example): " + rootPath);
+        String lookalike = "../../.." + rootPath + "evil.xhtml";
         assertRefused(source, lookalike);
         assertAllowed(source, "b.xhtml");
         assertAllowed(source, "../shared.xhtml");
