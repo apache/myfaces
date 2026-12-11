@@ -357,7 +357,7 @@ public class DefaultFaceletFactoryPathTest extends FaceletTestCase
             }
         }
 
-        // The same rules on the URL schemes of application servers (WildFly vfs:, Tomcat/JBoss jndi:).
+        // The same rules on other URL schemes that a root and its Facelets can have (vfs:, jndi:).
         for (String base : new String[] {"vfs:/content/app.war/", "jndi:/localhost/app/"})
         {
             useBase(base);
