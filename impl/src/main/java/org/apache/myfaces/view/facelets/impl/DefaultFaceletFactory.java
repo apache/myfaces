@@ -36,7 +36,6 @@ import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.faces.FacesException;
 import jakarta.faces.FactoryFinder;
 import jakarta.faces.annotation.View;
-import jakarta.faces.application.ProjectStage;
 import jakarta.faces.application.ViewHandler;
 import jakarta.faces.application.ViewResource;
 import jakarta.faces.context.ExternalContext;
@@ -335,7 +334,7 @@ public final class DefaultFaceletFactory extends FaceletFactory
      * The application base is only used for a Facelet in the application's own container. A Facelet in a library
      * jar is not bounded by it, since its archive paths can look like the application's ("/WEB-INF/...").
      * <p>
-     * The UnitTest project stage uses synthetic paths: only the first check runs there, the others are skipped.
+     * The checks run in every project stage, UnitTest included.
      * @param context FacesContext
      * @param source base URL for relative resolution
      * @param path path to resolve
@@ -376,11 +375,9 @@ public final class DefaultFaceletFactory extends FaceletFactory
             }
         }
 
-        if (!context.isProjectStage(ProjectStage.UnitTest))
-        {
-            String checkedPath = viaSourceUrl ? resolved.getPath() : path;
-            validateResolved(context, source, path, checkedPath, resolved, absolute);
-        }
+        String checkedPath = viaSourceUrl ? resolved.getPath() : path;
+        validateResolved(context, source, path, checkedPath, resolved, absolute);
+
         return resolved;
     }
 
