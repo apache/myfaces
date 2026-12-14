@@ -36,7 +36,7 @@ import java.util.Optional;
 import jakarta.faces.application.ProjectStage;
 import jakarta.faces.application.ViewHandler;
 import org.apache.myfaces.context.InvalidFileException;
-import org.apache.myfaces.view.facelets.FaceletTestCase;
+import org.apache.myfaces.view.facelets.AbstractFaceletTestCase;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -60,7 +60,7 @@ import org.junit.jupiter.api.Test;
  * well-known names (web.xml stays refused), while the exact name "jboss-web.xml" must. Relative rows are resolved
  * from {@code <web root>/views/sub/page.xhtml}, so "../../" is the web root and "../../../" leaves it.
  */
-public class DefaultFaceletFactoryPathTest extends FaceletTestCase
+public class DefaultFaceletFactoryPathTest extends AbstractFaceletTestCase
 {
     private static final String PASS = "pass";
     private static final String NOT_FOUND = "notFound";

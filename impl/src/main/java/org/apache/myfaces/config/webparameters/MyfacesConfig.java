@@ -227,7 +227,7 @@ public class MyfacesConfig
      * exact file name (web.xml) lifts that protection for the file; an extension pattern (*.xml) does not.
      * Only list files that are meant to be included.
      */
-    @JSFWebConfigParam(since="4.1.5", group="viewhandler", defaultValue="none",
+    @JSFWebConfigParam(since="5.0.0", group="viewhandler", defaultValue="none",
             desc="Comma separated list of additional file names (abc.txt) or extension patterns (*.jpg) that "
                  + "may be included from a Facelet, in addition to the Facelet suffixes.")
     public static final String FACELETS_ADDITIONAL_ALLOWED_FILES =

@@ -30,7 +30,7 @@ import java.util.Optional;
 
 import jakarta.faces.application.ProjectStage;
 import org.apache.myfaces.context.InvalidFileException;
-import org.apache.myfaces.view.facelets.FaceletTestCase;
+import org.apache.myfaces.view.facelets.AbstractFaceletTestCase;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ import org.junit.jupiter.api.Test;
  * The mock servlet context answers {@code getRealPath} from its document root, which is how the tests switch the
  * real path on and off.
  */
-public class DefaultFaceletFactoryRealPathRootTest extends FaceletTestCase
+public class DefaultFaceletFactoryRealPathRootTest extends AbstractFaceletTestCase
 {
     private static final URLStreamHandler HANDLER = new URLStreamHandler()
     {
