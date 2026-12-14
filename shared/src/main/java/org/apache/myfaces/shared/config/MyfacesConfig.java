@@ -213,6 +213,23 @@ public class MyfacesConfig
     private static final String INIT_PARAM_DELEGATE_FACES_SERVLET = "org.apache.myfaces.DELEGATE_FACES_SERVLET";
 
     /**
+     * Comma separated list of additional files that may be referenced from a Facelet, for example with
+     * ui:include or ui:decorate, besides the Facelet suffixes (jakarta.faces.FACELETS_SUFFIX,
+     * jakarta.faces.FACELETS_VIEW_MAPPINGS) and the built-in defaults (.xhtml, .html, .jsf, .faces, .jsp,
+     * .jspx). An entry is either an extension pattern like "*.jpg" or an exact file name like "abc.txt" (matched
+     * against the last segment of the path). Matching is case sensitive. Directories, wildcards elsewhere in the
+     * entry and entries containing a path separator are ignored.
+     * <p>
+     * Well-known configuration files (web.xml, faces-config.xml, persistence.xml, log4j2.xml, ...) cannot be
+     * included from a Facelet, even if their extension is registered as a Facelet suffix. Only an entry with the
+     * exact file name (web.xml) lifts that protection for the file; an extension pattern (*.xml) does not.
+     * Only list files that are meant to be included.
+     */
+    @JSFWebConfigParam(since="3.0.5", group="viewhandler", defaultValue="none")
+    public static final String INIT_PARAM_FACELETS_ADDITIONAL_ALLOWED_FILES =
+        "org.apache.myfaces.FACELETS_ADDITIONAL_ALLOWED_FILES";
+
+    /**
      * Indicate if the facelet associated to the view should be reapplied when the view is refreshed.
      *  Default mode is "auto".
      * 
@@ -521,6 +538,7 @@ public class MyfacesConfig
     private boolean renderHiddenFieldsForLinkParams;
     private boolean _saveFormSubmitLinkIE;
     private String _delegateFacesServlet;
+    private String[] _faceletsAdditionalAllowedFiles = new String[] {};
     private boolean _refreshTransientBuildOnPSS;
     private boolean _refreshTransientBuildOnPSSAuto;
     private boolean refreshTransientBuildOnPSSPreserveState;
@@ -687,6 +705,11 @@ public class MyfacesConfig
 
 
         myfacesConfig.setDelegateFacesServlet(extCtx.getInitParameter(INIT_PARAM_DELEGATE_FACES_SERVLET));
+
+        String faceletsAdditionalAllowedFiles =
+                extCtx.getInitParameter(INIT_PARAM_FACELETS_ADDITIONAL_ALLOWED_FILES);
+        myfacesConfig.setFaceletsAdditionalAllowedFiles(faceletsAdditionalAllowedFiles == null
+                ? new String[] {} : faceletsAdditionalAllowedFiles.split(","));
         
         String refreshTransientBuildOnPSS = getStringInitParameter(extCtx, 
                 INIT_PARAM_REFRESH_TRANSIENT_BUILD_ON_PSS, 
@@ -1172,6 +1195,16 @@ public class MyfacesConfig
     public void setDelegateFacesServlet(String delegateFacesServlet)
     {
         _delegateFacesServlet = delegateFacesServlet;
+    }
+
+    public String[] getFaceletsAdditionalAllowedFiles()
+    {
+        return _faceletsAdditionalAllowedFiles;
+    }
+
+    public void setFaceletsAdditionalAllowedFiles(String[] faceletsAdditionalAllowedFiles)
+    {
+        _faceletsAdditionalAllowedFiles = faceletsAdditionalAllowedFiles;
     }
 
     public boolean isRefreshTransientBuildOnPSS()
