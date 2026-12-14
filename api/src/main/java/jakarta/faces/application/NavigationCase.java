@@ -28,6 +28,7 @@ import jakarta.el.ExpressionFactory;
 import jakarta.el.ValueExpression;
 import jakarta.faces.context.ExternalContext;
 import jakarta.faces.context.FacesContext;
+import org.apache.myfaces.core.api.shared.NavigationUtils;
 
 /**
  * @since 2.0
@@ -178,7 +179,7 @@ public class NavigationCase
                 externalContext.getRequestServerName(),
                 externalContext.getRequestServerPort(),
                 context.getApplication().getViewHandler().getBookmarkableURL(context, getToViewId(context), 
-                        _NavigationUtils.getEvaluatedNavigationParameters(context,
+                        NavigationUtils.getEvaluatedNavigationParameters(context,
                              getParameters()), isIncludeViewParams()));
     }
 
@@ -197,7 +198,7 @@ public class NavigationCase
                 externalContext.getRequestServerName(),
                 externalContext.getRequestServerPort(),
                 context.getApplication().getViewHandler().getRedirectURL(context, getToViewId(context), 
-                        _NavigationUtils.getEvaluatedNavigationParameters(context,
+                        NavigationUtils.getEvaluatedNavigationParameters(context,
                              getParameters()), isIncludeViewParams()));
     }
     

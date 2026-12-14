@@ -16,84 +16,42 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-package org.apache.myfaces.util;
+package org.apache.myfaces.core.api.shared;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import jakarta.faces.application.NavigationCase;
-import jakarta.faces.context.FacesContext;
-import org.apache.myfaces.config.element.NavigationRule;
 
-/**
- *
- * @author lu4242
- */
+import jakarta.faces.context.FacesContext;
+
 public final class NavigationUtils
 {
-    public static Set<NavigationCase> convertNavigationCasesToAPI(NavigationRule rule)
+    private NavigationUtils()
     {
-        List<? extends org.apache.myfaces.config.element.NavigationCase> configCases = rule.getNavigationCases();
-        
-        Set<NavigationCase> apiCases = new HashSet<>(configCases.size());
-        for (org.apache.myfaces.config.element.NavigationCase configCase : configCases)
-        {   
-            if (configCase.getRedirect() != null)
-            {
-                String includeViewParamsAttribute = configCase.getRedirect().getIncludeViewParams();
-                boolean includeViewParams = false; // default value is false
-                if (includeViewParamsAttribute != null)
-                {
-                    includeViewParams = Boolean.valueOf(includeViewParamsAttribute);
-                }
-                apiCases.add(new NavigationCase(rule.getFromViewId(),
-                        configCase.getFromAction(),
-                        configCase.getFromOutcome(),configCase.getIf(),
-                        configCase.getToViewId(),
-                        configCase.getRedirect().getViewParams()
-                        ,true,
-                        includeViewParams));
-            }
-            else
-            {
-                apiCases.add(new NavigationCase(rule.getFromViewId(),
-                        configCase.getFromAction(),
-                        configCase.getFromOutcome(),configCase.getIf(),
-                        configCase.getToViewId(),
-                        null,
-                        false,
-                        false));
-            }
-        }
-        
-        return apiCases;
     }
-    
-    
-   /**
-     * Evaluate all EL expressions found as parameters and return a map that can be used for 
+
+    /**
+     * Evaluate all EL expressions found as parameters and return a map that can be used for
      * redirect or render bookmark links
-     * 
-     * @param facesContext
+     *
+     * @param facesContext the current FacesContext
      * @param parameters parameter map retrieved from NavigationCase.getParameters()
-     * @return
+     * @return the parameters with all expressions evaluated
      */
-    public static Map<String, List<String> > getEvaluatedNavigationParameters(
-            FacesContext facesContext, 
+    public static Map<String, List<String>> getEvaluatedNavigationParameters(
+            FacesContext facesContext,
             Map<String, List<String>> parameters)
     {
         if (parameters != null && !parameters.isEmpty())
         {
-            Map<String,List<String>> evaluatedParameters = new HashMap<>(parameters.size());
+            Map<String, List<String>> evaluatedParameters = new HashMap<>(parameters.size());
             for (Map.Entry<String, List<String>> pair : parameters.entrySet())
             {
                 boolean containsEL = false;
                 for (String value : pair.getValue())
                 {
-                    if (_isExpression(value))
+                    if (containsExpression(value))
                     {
                         containsEL = true;
                         break;
@@ -101,29 +59,38 @@ public final class NavigationUtils
                 }
                 if (containsEL)
                 {
-                    evaluatedParameters.put(pair.getKey(), 
-                            _evaluateValueExpressions(facesContext, pair.getValue()));
+                    evaluatedParameters.put(pair.getKey(),
+                            evaluateValueExpressions(facesContext, pair.getValue()));
                 }
                 else
                 {
                     evaluatedParameters.put(pair.getKey(), pair.getValue());
                 }
             }
-            
+
             return evaluatedParameters;
         }
 
         return parameters;
     }
-    
+
+    /**
+     * Checks if the text contains a deferred (<code>#{</code>) or immediate (<code>${</code>) expression.
+     *
+     * @param text the text to check, may be null
+     * @return true if the text contains <code>#{</code> or <code>${</code>
+     */
+    public static boolean containsExpression(String text)
+    {
+        return text != null && (text.contains("#{") || text.contains("${"));
+    }
+
     /**
      * Checks the Strings in the List for EL expressions and evaluates them.
      * Note that the returned List will be a copy of the given List, because
      * otherwise it will have unwanted side-effects.
-     * @param values
-     * @return
      */
-    private static List<String> _evaluateValueExpressions(FacesContext context, List<String> values)
+    private static List<String> evaluateValueExpressions(FacesContext context, List<String> values)
     {
         // note that we have to create a new List here, because if we
         // change any value on the given List, it will be changed in the
@@ -136,7 +103,7 @@ public final class NavigationUtils
             {
                 continue;
             }
-            if (_isExpression(value))
+            if (containsExpression(value))
             {
                 // evaluate the ValueExpression
                 value = context.getApplication().evaluateExpressionGet(context, value, String.class);
@@ -144,10 +111,5 @@ public final class NavigationUtils
             target.add(value);
         }
         return target;
-    }
-    
-    private static boolean _isExpression(String text)
-    {
-        return text != null && text.contains("#{");
     }
 }
