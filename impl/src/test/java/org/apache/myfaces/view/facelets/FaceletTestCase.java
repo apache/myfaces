@@ -88,6 +88,9 @@ public abstract class FaceletTestCase extends AbstractJsfConfigurableMockTestCas
         servletContext.addInitParameter("org.apache.myfaces.STRICT_XHTML_LINKS","true");
         servletContext.addInitParameter("org.apache.myfaces.CONFIG_REFRESH_PERIOD","0");
         servletContext.addInitParameter(ProjectStage.PROJECT_STAGE_PARAM_NAME, "UnitTest");
+        // The path validation runs in every project stage, and many test Facelets are named *.xml, which is not a
+        // Facelet suffix. An extension pattern does not lift the block of well-known names such as web.xml.
+        servletContext.addInitParameter("org.apache.myfaces.FACELETS_ADDITIONAL_ALLOWED_FILES", "*.xml");
     }
     
     protected URI getContext()
