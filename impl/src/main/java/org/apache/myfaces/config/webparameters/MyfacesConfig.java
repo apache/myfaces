@@ -213,6 +213,25 @@ public class MyfacesConfig
     public static final String VIEW_UNIQUE_IDS_CACHE_ENABLED = 
         "org.apache.myfaces.VIEW_UNIQUE_IDS_CACHE_ENABLED";
     private static final boolean VIEW_UNIQUE_IDS_CACHE_ENABLED_DEFAULT = true;
+
+    /**
+     * Comma separated list of additional files that may be referenced from a Facelet, for example with
+     * ui:include or ui:decorate, besides the Facelet suffixes (jakarta.faces.FACELETS_SUFFIX,
+     * jakarta.faces.FACELETS_VIEW_MAPPINGS) and the built-in defaults (.xhtml, .html, .jsf, .faces).
+     * An entry is either an extension pattern like "*.jpg" or an exact file name like "abc.txt" (matched against
+     * the last segment of the path). Matching is case sensitive. Directories, wildcards elsewhere in the entry
+     * and entries containing a path separator are ignored.
+     * <p>
+     * Well-known configuration files (web.xml, faces-config.xml, persistence.xml, log4j2.xml, ...) cannot be
+     * included from a Facelet, even if their extension is registered as a Facelet suffix. Only an entry with the
+     * exact file name (web.xml) lifts that protection for the file; an extension pattern (*.xml) does not.
+     * Only list files that are meant to be included.
+     */
+    @JSFWebConfigParam(since="4.1.5", group="viewhandler", defaultValue="none",
+            desc="Comma separated list of additional file names (abc.txt) or extension patterns (*.jpg) that "
+                 + "may be included from a Facelet, in addition to the Facelet suffixes.")
+    public static final String FACELETS_ADDITIONAL_ALLOWED_FILES =
+        "org.apache.myfaces.FACELETS_ADDITIONAL_ALLOWED_FILES";
     
     /**
      * Set the size of the cache used to store strings generated using SectionUniqueIdCounter
@@ -865,6 +884,7 @@ public class MyfacesConfig
     private boolean markInitialStateWhenApplyBuildView = MARK_INITIAL_STATE_WHEN_APPLY_BUILD_VIEW_DEFAULT;
     private String[] viewSuffix = new String[] { ViewHandler.DEFAULT_SUFFIX };
     private String[] faceletsViewMappings = new String[] {};
+    private String[] faceletsAdditionalAllowedFiles = new String[] {};
     private String faceletsViewSuffix = ViewHandler.DEFAULT_FACELETS_SUFFIX;
     private ELExpressionCacheMode elExpressionCacheMode;
     private boolean wrapTagExceptionsAsContextAware = WRAP_TAG_EXCEPTIONS_AS_CONTEXT_AWARE_DEFAULT;
@@ -1266,6 +1286,10 @@ public class MyfacesConfig
         
         cfg.faceletsViewSuffix = getString(extCtx, ViewHandler.FACELETS_SUFFIX_PARAM_NAME,
                 ViewHandler.DEFAULT_FACELETS_SUFFIX);
+
+        cfg.faceletsAdditionalAllowedFiles = StringUtils.splitShortString(
+                getString(extCtx, FACELETS_ADDITIONAL_ALLOWED_FILES, null),
+                ',');
         
         String elExpressionCacheMode = getString(extCtx, CACHE_EL_EXPRESSIONS,
                 CACHE_EL_EXPRESSIONS_DEFAULT);    
@@ -1746,6 +1770,11 @@ public class MyfacesConfig
     public String getFaceletsViewSuffix()
     {
         return faceletsViewSuffix;
+    }
+
+    public String[] getFaceletsAdditionalAllowedFiles()
+    {
+        return faceletsAdditionalAllowedFiles;
     }
 
     public boolean isViewIdExistsCacheEnabled()
