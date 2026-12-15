@@ -143,7 +143,7 @@ import org.apache.myfaces.spi.InjectionProviderFactory;
 import org.apache.myfaces.spi.ResourceLibraryContractsProvider;
 import org.apache.myfaces.spi.ResourceLibraryContractsProviderFactory;
 import org.apache.myfaces.util.ExternalSpecifications;
-import org.apache.myfaces.util.NavigationUtils;
+import org.apache.myfaces.application.NavigationHandlerImpl;
 import org.apache.myfaces.util.Purgeable;
 import org.apache.myfaces.view.ViewDeclarationLanguageFactoryImpl;
 import org.apache.myfaces.view.facelets.el.ELText;
@@ -1306,7 +1306,7 @@ public class FacesConfigurator
             
             for (NavigationRule rule : flowDefinition.getNavigationRuleList())
             {
-                flow.addNavigationCases(rule.getFromViewId(), NavigationUtils.convertNavigationCasesToAPI(rule));
+                flow.addNavigationCases(rule.getFromViewId(), NavigationHandlerImpl.convertNavigationCasesToAPI(rule));
             }
             
             for (FacesFlowSwitch flowSwitch : flowDefinition.getSwitchList())
