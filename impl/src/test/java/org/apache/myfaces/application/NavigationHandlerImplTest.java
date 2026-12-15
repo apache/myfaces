@@ -596,6 +596,28 @@ public class NavigationHandlerImplTest extends AbstractJsfTestCase
         Assertions.assertTrue(navigationCase.isIncludeViewParams());
         Assertions.assertTrue(navigationCase.isRedirect());
     }
+
+    /**
+     * The query string of an outcome is plain text and must not be evaluated as an expression.
+     * Values holding "#{" or "${" are replaced by an empty string, like other implementations do.
+     */
+    @Test
+    public void testOutcomeQueryParameterValuesAreNotExpressions()
+    {
+        NavigationHandlerImpl nh = new NavigationHandlerImpl();
+
+        NavigationCase navigationCase = nh.getNavigationCase(facesContext, null,
+                "test.xhtml?faces-redirect=true&a=b&c=#{7*7}&e=${7*7}&g=x#{1}y");
+
+        Map<String, List<String>> expected = new HashMap<String, List<String>>();
+        expected.put("a", Arrays.asList("b"));
+        expected.put("c", Arrays.asList(""));
+        expected.put("e", Arrays.asList(""));
+        expected.put("g", Arrays.asList(""));
+
+        Assertions.assertEquals(expected, navigationCase.getParameters());
+        Assertions.assertTrue(navigationCase.isRedirect());
+    }
     
     /**
      * Test for MYFACES-3101

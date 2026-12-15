@@ -1157,7 +1157,21 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
                             paramValues = new ArrayList<>(5);
                             params.put(splitParam[0], paramValues);
                         }
-                        paramValues.add(splitParam[1]);
+                        String paramValue = splitParam[1];
+                        // The query string of an outcome is plain text. NavigationCase parameters are
+                        // evaluated as EL when the URL is built, so a value holding an expression
+                        // is not passed on (same as other implementations).
+                        if (paramValue.contains("#{") || paramValue.contains("${"))
+                        {
+                            if (log.isLoggable(Level.WARNING))
+                            {
+                                log.warning("The value of parameter \"" + splitParam[0]
+                                        + "\" in the query string of an outcome contains an expression."
+                                        + " Expressions are not evaluated there; the value is set to an empty string.");
+                            }
+                            paramValue = "";
+                        }
+                        paramValues.add(paramValue);
                     }
                     else
                     {
