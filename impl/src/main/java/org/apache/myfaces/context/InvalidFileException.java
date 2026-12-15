@@ -30,7 +30,9 @@ public class InvalidFileException extends IOException
     {
         DISALLOWED_SCHEME,
         PATH_TRAVERSAL,
-        INVALID_EXTENSION
+        INVALID_EXTENSION,
+        /** A well-known configuration or deployment file, such as web.xml. */
+        PROTECTED_RESOURCE
     }
 
     private final Reason reason;
