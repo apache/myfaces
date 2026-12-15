@@ -19,6 +19,8 @@
 package org.apache.myfaces.el;
 
 import org.apache.myfaces.el.resolver.FlashELResolver;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -53,6 +55,7 @@ import org.apache.myfaces.core.api.shared.lang.PropertyDescriptorUtils;
 import org.apache.myfaces.el.resolver.EmptyStringToNullELResolver;
 import org.apache.myfaces.el.resolver.LambdaBeanELResolver;
 import org.apache.myfaces.util.ExternalSpecifications;
+import org.apache.myfaces.util.lang.ClassUtils;
 
 /**
  * Create the el resolver for faces. see 1.2 spec section 5.6.2
@@ -68,6 +71,16 @@ public class DefaultELResolverBuilder extends ELResolverBuilder
             "org.apache.webbeans.el.WebBeansELResolver",
             "org.jboss.weld.module.web.el.WeldELResolver",
             "org.jboss.weld.environment.servlet.jsf.WeldApplication$LazyBeanManagerIntegrationELResolver");
+
+    private static final String CDI_EL_AWARE_BEAN_MANAGER = "jakarta.enterprise.inject.spi.el.ELAwareBeanManager";
+
+    /**
+     * Public CDI API types that may declare {@code getELResolver()}: ELAwareBeanManager (CDI 4.1+, the only one
+     * left in CDI 5.0) and BeanManager (up to CDI 4.1).
+     */
+    private static final List<String> CDI_EL_RESOLVER_PROVIDERS = Arrays.asList(
+            CDI_EL_AWARE_BEAN_MANAGER,
+            BeanManager.class.getName());
 
     public DefaultELResolverBuilder(RuntimeConfig runtimeConfig, MyfacesConfig myfacesConfig)
     {
@@ -199,7 +212,46 @@ public class DefaultELResolverBuilder extends ELResolverBuilder
     protected ELResolver getCDIELResolver(FacesContext facesContext)
     {
         BeanManager beanManager = CDIUtils.getBeanManager(facesContext);
-        return beanManager.getELResolver();
+
+        // CDI 5.0 removed BeanManager#getELResolver(); it only remains on ELAwareBeanManager
+        // (jakarta.cdi-el-api). Call it reflectively, so this class neither links against the removed
+        // method (which breaks GraalVM native images on CDI 5, e.g. Quarkus 4) nor needs cdi-el-api.
+        for (String type : CDI_EL_RESOLVER_PROVIDERS)
+        {
+            Class<?> providerClass = ClassUtils.simpleClassForName(type, false, false);
+            if (providerClass == null || !providerClass.isInstance(beanManager))
+            {
+                continue;
+            }
+
+            try
+            {
+                // look the method up on the public API type, not on the (possibly non-public) implementation
+                Method method = providerClass.getMethod("getELResolver");
+                return (ELResolver) method.invoke(beanManager);
+            }
+            catch (NoSuchMethodException e)
+            {
+                // CDI 5.0+ BeanManager, try the next provider
+            }
+            catch (InvocationTargetException e)
+            {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException)
+                {
+                    throw (RuntimeException) cause;
+                }
+                throw new IllegalStateException(cause);
+            }
+            catch (IllegalAccessException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        throw new IllegalStateException("The CDI BeanManager " + beanManager.getClass().getName()
+                + " does not provide an ELResolver. A CDI implementation supporting "
+                + CDI_EL_AWARE_BEAN_MANAGER + " is required.");
     }
 
     protected BeanELResolver getBeanELResolver(FacesContext facesContext)
