@@ -675,6 +675,9 @@ class MyFacesProcessor
         classNames.add("jakarta.validation.Validation");
         classNames.add("jakarta.validation.groups.Default");
         classNames.add(jakarta.faces.view.Location.class.getName());
+        // web.xml org.omnifaces.COMBINED_RESOURCE_HANDLER_DISABLED reads #{facesContext.application.projectStage};
+        // the application is wrapped, and the getter is declared on ApplicationWrapper
+        classNames.add(jakarta.faces.application.ApplicationWrapper.class.getName());
         classNames.addAll(collectImplementors(combinedIndex, Behavior.class.getName()));
         classNames.addAll(collectImplementors(combinedIndex, Converter.class.getName()));
         classNames.addAll(collectImplementors(combinedIndex, Validator.class.getName()));
