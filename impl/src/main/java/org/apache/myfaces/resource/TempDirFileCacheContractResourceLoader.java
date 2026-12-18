@@ -212,7 +212,7 @@ public class TempDirFileCacheContractResourceLoader extends ContractResourceLoad
         target.delete();  // remove any existing file
 
         InputStream inputStream = null;
-        FileOutputStream fileOutputStream;
+        FileOutputStream fileOutputStream = null;
         try
         {
             inputStream = getWrapped().getResourceInputStream(resourceMeta);
@@ -236,6 +236,17 @@ public class TempDirFileCacheContractResourceLoader extends ContractResourceLoad
                 try
                 {
                     inputStream.close();
+                }
+                catch (IOException e)
+                {
+                    // Ignore
+                }
+            }
+            if (fileOutputStream != null)
+            {
+                try
+                {
+                    fileOutputStream.close();
                 }
                 catch (IOException e)
                 {
@@ -299,3 +310,4 @@ public class TempDirFileCacheContractResourceLoader extends ContractResourceLoad
         return delegate;
     }
 }
+
