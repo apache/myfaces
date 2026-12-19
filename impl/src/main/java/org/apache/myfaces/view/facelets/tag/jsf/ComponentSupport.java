@@ -23,6 +23,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -43,7 +44,6 @@ import org.apache.myfaces.view.facelets.DefaultFaceletsStateManagementStrategy;
 import org.apache.myfaces.view.facelets.FaceletCompositionContext;
 import org.apache.myfaces.view.facelets.FaceletViewDeclarationLanguage;
 import org.apache.myfaces.view.facelets.FaceletViewDeclarationLanguageBase;
-import org.apache.myfaces.view.facelets.impl.FaceletCompositionContextImpl;
 
 /**
  * 
@@ -362,7 +362,7 @@ public final class ComponentSupport
         for (UIComponent facet : root.getFacets().values())
         {
             if (facet.getId() != null
-                    && facet.getId().startsWith(FaceletCompositionContextImpl.JAVAX_FACES_LOCATION_PREFIX)
+                    && facet.getId().startsWith("javax_faces_location_")
                     && facet.getChildCount() > 0)
             {
                 List<UIComponent> children = facet.getChildren();
