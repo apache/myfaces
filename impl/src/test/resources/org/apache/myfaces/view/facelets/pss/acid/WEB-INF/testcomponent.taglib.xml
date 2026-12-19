@@ -24,6 +24,13 @@
 	</tag>
 
 	<tag>
+		<tag-name>onloadScript</tag-name>
+		<component>
+			<component-type>com.myapp.OnloadScript</component-type>
+		</component>
+	</tag>
+
+	<tag>
 		<tag-name>togglecomponent</tag-name>
 		<component>
 			<component-type>com.myapp.UIToggleComponent</component-type>
