@@ -18,6 +18,7 @@
  */
 package org.apache.myfaces.view.facelets.pss.acid;
 
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import jakarta.el.ExpressionFactory;
@@ -2237,7 +2238,7 @@ public class AcidMyFacesRequestTestCase extends AbstractMyFacesCDIRequestTestCas
         processLifecycleExecuteAndRender();
 
         String content = new String(((MockPrintWriter) response.getWriter()).content());
-        assertTrue(content.contains("onloadScript successfully executed"));
+        Assertions.assertTrue(content.contains("onloadScript successfully executed"));
 
         for (int i = 0; i < 2; i++)
         {
@@ -2245,12 +2246,12 @@ public class AcidMyFacesRequestTestCase extends AbstractMyFacesCDIRequestTestCas
             processLifecycleExecuteAndRender();
 
             content = new String(((MockPrintWriter) response.getWriter()).content());
-            assertTrue(content.contains("<update id=\"mainForm:out\">"), content);
-            assertFalse(content.contains("jakarta.faces.Resource"), content);
-            assertFalse(content.contains("onloadScript successfully executed"), content);
+            Assertions.assertTrue(content.contains("<update id=\"mainForm:out\">"), content);
+            Assertions.assertFalse(content.contains("jakarta.faces.Resource"), content);
+            Assertions.assertFalse(content.contains("onloadScript successfully executed"), content);
 
             List<UIComponent> bodyResources = facesContext.getViewRoot().getComponentResources(facesContext, "body");
-            assertEquals(1, bodyResources.stream().filter(OnloadScript.class::isInstance).count());
+            Assertions.assertEquals(1, bodyResources.stream().filter(OnloadScript.class::isInstance).count());
         }
 
         endRequest();
