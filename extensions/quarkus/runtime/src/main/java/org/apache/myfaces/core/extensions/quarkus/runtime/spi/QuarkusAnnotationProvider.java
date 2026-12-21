@@ -29,7 +29,7 @@ import jakarta.faces.context.ExternalContext;
 
 import org.apache.myfaces.spi.AnnotationProvider;
 
-import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesRecorder;
+import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesStartup;
 
 /**
  * AnnotationProvider which uses the collected classes from the Quarkus Deployment-time.
@@ -40,7 +40,7 @@ public class QuarkusAnnotationProvider extends AnnotationProvider
     @Override
     public Map<Class<? extends Annotation>, Set<Class<?>>> getAnnotatedClasses(ExternalContext ctx)
     {
-        return MyFacesRecorder.ANNOTATED_CLASSES;
+        return MyFacesStartup.ANNOTATED_CLASSES;
     }
 
     @Override
