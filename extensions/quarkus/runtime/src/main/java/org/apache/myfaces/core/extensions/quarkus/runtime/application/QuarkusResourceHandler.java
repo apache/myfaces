@@ -22,7 +22,7 @@ import jakarta.faces.application.ResourceHandler;
 import jakarta.faces.application.ResourceHandlerWrapper;
 import jakarta.faces.application.ResourceVisitOption;
 import jakarta.faces.context.FacesContext;
-import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesRecorder;
+import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesStartup;
 
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -48,7 +48,7 @@ public class QuarkusResourceHandler extends ResourceHandlerWrapper
 
         if (isTopLevelViewsRequest)
         {
-            return MyFacesRecorder.TOP_LEVEL_VIEWS.stream();
+            return MyFacesStartup.TOP_LEVEL_VIEWS.stream();
         }
 
         return super.getViewResources(facesContext, path, maxDepth, options);

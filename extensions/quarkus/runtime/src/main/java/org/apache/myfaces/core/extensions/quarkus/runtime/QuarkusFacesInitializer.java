@@ -54,7 +54,7 @@ public class QuarkusFacesInitializer extends FacesInitializerImpl
         FacesDataModelManager facesDataModelManager = CDI.current().select(FacesDataModelManager.class).get();
         facesDataModelManager.reset();
         for (Map.Entry<Class<? extends DataModel>, Class<?>> typeInfo
-                : MyFacesRecorder.FACES_DATA_MODELS.entrySet())
+                : MyFacesStartup.FACES_DATA_MODELS.entrySet())
         {
             facesDataModelManager.addFacesDataModel(typeInfo.getValue(), typeInfo.getKey());
         }

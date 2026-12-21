@@ -28,7 +28,7 @@ import jakarta.faces.flow.FlowScoped;
 import org.apache.myfaces.flow.cdi.FlowScopeContext;
 
 import io.quarkus.arc.InjectableContext;
-import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesRecorder;
+import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesStartup;
 
 public class QuarkusFlowScopedContext implements InjectableContext
 {
@@ -42,7 +42,7 @@ public class QuarkusFlowScopedContext implements InjectableContext
     {
         if (wrapped == null)
         {
-            wrapped = new FlowScopeContext(CDI.current().getBeanManager(), MyFacesRecorder.FLOW_REFERENCES);
+            wrapped = new FlowScopeContext(CDI.current().getBeanManager(), MyFacesStartup.FLOW_REFERENCES);
         }
         return wrapped;
     }

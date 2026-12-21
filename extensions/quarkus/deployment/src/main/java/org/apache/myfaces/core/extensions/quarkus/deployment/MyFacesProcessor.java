@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -95,7 +96,8 @@ import org.apache.myfaces.config.annotation.CdiAnnotationProviderExtension;
 import org.apache.myfaces.config.element.NamedEvent;
 import org.apache.myfaces.config.webparameters.MyfacesConfig;
 import org.apache.myfaces.core.api.shared.lang.PropertyDescriptorUtils;
-import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesRecorder;
+import org.apache.myfaces.core.extensions.quarkus.runtime.FlowScopedClass;
+import org.apache.myfaces.core.extensions.quarkus.runtime.MyFacesStartup;
 import org.apache.myfaces.core.extensions.quarkus.runtime.QuarkusFacesInitializer;
 import org.apache.myfaces.core.extensions.quarkus.runtime.exception.QuarkusExceptionHandlerFactory;
 import org.apache.myfaces.core.extensions.quarkus.runtime.scopes.QuarkusClientWindowScopedContext;
@@ -147,11 +149,12 @@ import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanDefiningAnnotationBuildItem;
 import io.quarkus.arc.deployment.BeanRegistrationPhaseBuildItem;
 import io.quarkus.arc.deployment.ContextRegistrationPhaseBuildItem;
+import io.quarkus.arc.runtime.BeanContainer;
+import io.quarkus.core.Phase;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.IsDevelopment;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.ExecutionTime;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.AdditionalApplicationArchiveMarkerBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -390,10 +393,15 @@ class MyFacesProcessor
         initParam.produce(new ServletInitParamBuildItem(ProjectStage.PROJECT_STAGE_PARAM_NAME, projectStage));
     }
 
+    /*
+     * The services below publish state which is read while MyFaces starts. MyFaces starts when Undertow deploys, which
+     * requires the bean container. Services have no implicit order, so they must explicitly run before it.
+     */
+
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void buildAnnotationProviderIntegration(MyFacesRecorder recorder, CombinedIndexBuildItem combinedIndex)
+    void buildAnnotationProviderIntegration(ServiceRegistrar reg, CombinedIndexBuildItem combinedIndex)
     {
+        Map<String, Set<String>> collected = new HashMap<>();
         for (String clazz : BEAN_DEFINING_ANNOTATION_CLASSES)
         {
             combinedIndex.getIndex()
@@ -402,11 +410,22 @@ class MyFacesProcessor
                     {
                         if (annotation.target().kind() == AnnotationTarget.Kind.CLASS)
                         {
-                            recorder.registerAnnotatedClass(annotation.name().toString(),
-                                    annotation.target().asClass().name().toString());
+                            collected.computeIfAbsent(annotation.name().toString(), $ -> new HashSet<>())
+                                    .add(annotation.target().asClass().name().toString());
                         }
                     });
         }
+        if (collected.isEmpty())
+        {
+            return;
+        }
+
+        collected.replaceAll((annotation, classNames) -> Set.copyOf(classNames));
+        Map<String, Set<String>> annotatedClasses = Map.copyOf(collected);
+        reg.forService("org.apache.myfaces.annotated-classes")
+                .atPhase(Phase.STATIC_INIT)
+                .before(BeanContainer.class)
+                .onStart(ctx -> MyFacesStartup.registerAnnotatedClasses(annotatedClasses));
     }
 
     private String resolveProjectStage(Config config)
@@ -436,28 +455,34 @@ class MyFacesProcessor
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void buildFacesDataModels(MyFacesRecorder recorder,
-            CombinedIndexBuildItem combinedIndex)
+    void buildFacesDataModels(ServiceRegistrar reg, CombinedIndexBuildItem combinedIndex)
     {
+        Map<String, String> collected = new HashMap<>();
         for (AnnotationInstance ai : combinedIndex.getIndex()
                 .getAnnotations(DotName.createSimple(FacesDataModel.class.getName())))
         {
             AnnotationValue forClass = ai.value("forClass");
             if (forClass != null)
             {
-                recorder.registerFacesDataModel(
-                        ai.target().asClass().name().toString(),
-                        forClass.asClass().name().toString());
+                collected.put(ai.target().asClass().name().toString(), forClass.asClass().name().toString());
             }
         }
+        if (collected.isEmpty())
+        {
+            return;
+        }
+
+        Map<String, String> dataModels = Map.copyOf(collected);
+        reg.forService("org.apache.myfaces.faces-data-models")
+                .atPhase(Phase.STATIC_INIT)
+                .before(BeanContainer.class)
+                .onStart(ctx -> MyFacesStartup.registerFacesDataModels(dataModels));
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void buildFlowScopedMapping(MyFacesRecorder recorder,
-            CombinedIndexBuildItem combinedIndex)
+    void buildFlowScopedMapping(ServiceRegistrar reg, CombinedIndexBuildItem combinedIndex)
     {
+        List<FlowScopedClass> collected = new ArrayList<>();
         for (AnnotationInstance ai : combinedIndex.getIndex()
                 .getAnnotations(DotName.createSimple(FlowScoped.class.getName())))
         {
@@ -465,18 +490,36 @@ class MyFacesProcessor
             if (flowId != null && flowId.asString() != null)
             {
                 AnnotationValue definingDocumentId = ai.value("definingDocumentId");
-                recorder.registerFlowReference(ai.target().asClass().name().toString(),
+                collected.add(new FlowScopedClass(ai.target().asClass().name().toString(),
                         definingDocumentId == null ? "" : definingDocumentId.asString(),
-                        flowId.asString());
+                        flowId.asString()));
             }
         }
+        if (collected.isEmpty())
+        {
+            return;
+        }
+
+        List<FlowScopedClass> flowScopedClasses = List.copyOf(collected);
+        reg.forService("org.apache.myfaces.flow-references")
+                .atPhase(Phase.STATIC_INIT)
+                .before(BeanContainer.class)
+                .onStart(ctx -> MyFacesStartup.registerFlowReferences(flowScopedClasses));
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void collectTopLevelViews(MyFacesRecorder recorder)
+    void collectTopLevelViews(ServiceRegistrar reg)
     {
-        findTopLevelViews().forEach(recorder::registerTopLevelView);
+        Set<String> views = Set.copyOf(findTopLevelViews());
+        if (views.isEmpty())
+        {
+            return;
+        }
+
+        reg.forService("org.apache.myfaces.top-level-views")
+                .atPhase(Phase.STATIC_INIT)
+                .before(BeanContainer.class)
+                .onStart(ctx -> MyFacesStartup.registerTopLevelViews(views));
     }
 
     Set<String> findTopLevelViews()
@@ -526,9 +569,7 @@ class MyFacesProcessor
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void registerForLimitedReflection(MyFacesRecorder recorder,
-            BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
+    void registerForLimitedReflection(BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
             CombinedIndexBuildItem combinedIndex)
     {
         List<String> classNames = new ArrayList<>();
@@ -606,8 +647,7 @@ class MyFacesProcessor
     }
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void registerForMethodReflection(MyFacesRecorder recorder, BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
+    void registerForMethodReflection(BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
                                CombinedIndexBuildItem combinedIndex)
     {
         List<String> classNames = new ArrayList<>();
@@ -830,9 +870,7 @@ class MyFacesProcessor
 
 
     @BuildStep
-    @Record(ExecutionTime.STATIC_INIT)
-    void registerWebappClassesForReflection(MyFacesRecorder recorder,
-            BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
+    void registerWebappClassesForReflection(BuildProducer<ReflectiveClassBuildItem> reflectiveClass,
             CombinedIndexBuildItem combinedIndex)
     {
         List<ClassInfo> types = new ArrayList<>();
