@@ -33,6 +33,7 @@ import jakarta.faces.component.html.HtmlDataTable;
 import org.apache.myfaces.mc.test.core.AbstractMyFacesRequestTestCase;
 import org.apache.myfaces.shared.config.MyfacesConfig;
 import org.apache.myfaces.test.mock.MockPrintWriter;
+import org.apache.myfaces.view.facelets.pss.acid.component.OnloadScript;
 import org.apache.myfaces.view.facelets.pss.acid.component.UISimpleComponent1;
 import org.apache.myfaces.view.facelets.pss.acid.component.UISimpleComponent2;
 import org.apache.myfaces.view.facelets.pss.acid.managed.CheckActionEventBean;
@@ -2199,6 +2200,65 @@ public class AcidMyFacesRequestTestCase extends AbstractMyFacesRequestTestCase
         String content2 = new String(writer2.content());
         Assert.assertTrue(content2.contains("mainForm:j_id_7:1:j_id_8:compToUpdate"));
         Assert.assertTrue(content2.contains("B-"));
+
+        endRequest();
+    }
+
+    @Test
+    public void testOnloadScript() throws Exception
+    {
+        startViewRequest("/onloadscript.xhtml");
+        processLifecycleExecuteAndRender();
+
+        MockPrintWriter writer2 = (MockPrintWriter) response.getWriter();
+        Assert.assertTrue(new String(writer2.content()).contains("onloadScript successfully executed"));
+        Assert.assertTrue(new String(writer2.content()).contains("Remove this c:if and it will work."));
+
+        UICommand button = (UICommand) facesContext.getViewRoot().findComponent("mainForm:postback");
+        client.submit(button);
+        processLifecycleExecuteAndRender();
+
+        writer2 = (MockPrintWriter) response.getWriter();
+        Assert.assertTrue(new String(writer2.content()).contains("onloadScript successfully executed"));
+        Assert.assertTrue(new String(writer2.content()).contains("Remove this c:if and it will work."));
+
+        endRequest();
+    }
+
+    /**
+     * MYFACES-4378: a component that relocates itself to the body (like OmniFaces o:onloadScript) must not be
+     * re-created when the view is refreshed (c:if present), otherwise it is rendered again on every ajax request
+     * in the jakarta.faces.Resource update.
+     */
+    @Test
+    public void testOnloadScriptAjax() throws Exception
+    {
+        startViewRequest("/onloadscript_ajax.xhtml");
+        processLifecycleExecuteAndRender();
+
+        String content = new String(((MockPrintWriter) response.getWriter()).content());
+        Assert.assertTrue(content.contains("onloadScript successfully executed"));
+
+        for (int i = 0; i < 2; i++)
+        {
+            client.ajax("mainForm:ajax", "action", "mainForm:ajax", "mainForm:out", true);
+            processLifecycleExecuteAndRender();
+
+            content = new String(((MockPrintWriter) response.getWriter()).content());
+            Assert.assertTrue(content, content.contains("<update id=\"mainForm:out\">"));
+            Assert.assertFalse(content, content.contains("jakarta.faces.Resource"));
+            Assert.assertFalse(content, content.contains("onloadScript successfully executed"));
+
+            int count = 0;
+            for (UIComponent c : facesContext.getViewRoot().getComponentResources(facesContext, "body"))
+            {
+                if (c instanceof OnloadScript)
+                {
+                    count++;
+                }
+            }
+            Assert.assertEquals(1, count);
+        }
 
         endRequest();
     }

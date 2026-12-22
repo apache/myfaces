@@ -23,6 +23,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -341,7 +342,44 @@ public final class ComponentSupport
 
         return null;
     }
-    
+
+    /**
+     * By TagId, find a child inside the component resource containers of the view root (the facets with
+     * id starting with "jakarta_faces_location_"). It is used to find components that relocated themselves
+     * calling UIViewRoot.addComponentResource().
+     *
+     * @param root
+     * @param id
+     * @return
+     */
+    public static UIComponent findChildInComponentResourceFacetsByTagId(UIViewRoot root, String id)
+    {
+        if (root == null || root.getFacetCount() == 0)
+        {
+            return null;
+        }
+
+        for (UIComponent facet : root.getFacets().values())
+        {
+            if (facet.getId() != null
+                    && facet.getId().startsWith("jakarta_faces_location_")
+                    && facet.getChildCount() > 0)
+            {
+                List<UIComponent> children = facet.getChildren();
+                for (int i = 0, childCount = children.size(); i < childCount; i++)
+                {
+                    UIComponent child = children.get(i);
+                    if (id.equals(child.getAttributes().get(MARK_CREATED)))
+                    {
+                        return child;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
     public static String findChildInFacetsByTagId(UIComponent parent, String id)
     {
         Iterator<Map.Entry<String, UIComponent>> itr = null;
