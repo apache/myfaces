@@ -18,6 +18,7 @@
  */
 package org.apache.myfaces.view.facelets.pss.acid;
 
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import jakarta.el.ExpressionFactory;
@@ -33,6 +34,7 @@ import jakarta.faces.component.html.HtmlDataTable;
 import org.apache.myfaces.config.webparameters.MyfacesConfig;
 import org.apache.myfaces.test.core.AbstractMyFacesCDIRequestTestCase;
 import org.apache.myfaces.test.mock.MockPrintWriter;
+import org.apache.myfaces.view.facelets.pss.acid.component.OnloadScript;
 import org.apache.myfaces.view.facelets.pss.acid.component.UISimpleComponent1;
 import org.apache.myfaces.view.facelets.pss.acid.component.UISimpleComponent2;
 import org.apache.myfaces.view.facelets.pss.acid.managed.CheckActionEventBean;
@@ -2220,6 +2222,37 @@ public class AcidMyFacesRequestTestCase extends AbstractMyFacesCDIRequestTestCas
         Assertions.assertTrue(new String(writer2.content()).contains("onloadScript successfully executed"));
         Assertions.assertTrue(new String(writer2.content()).contains("Remove this c:if and it will work."));
         
+
+        endRequest();
+    }
+
+    /**
+     * MYFACES-4378: a component that relocates itself to the body (like OmniFaces o:onloadScript) must not be
+     * re-created when the view is refreshed (c:if present), otherwise it is rendered again on every ajax request
+     * in the jakarta.faces.Resource update.
+     */
+    @Test
+    void onloadScriptAjax() throws Exception
+    {
+        startViewRequest("/onloadscript_ajax.xhtml");
+        processLifecycleExecuteAndRender();
+
+        String content = new String(((MockPrintWriter) response.getWriter()).content());
+        Assertions.assertTrue(content.contains("onloadScript successfully executed"));
+
+        for (int i = 0; i < 2; i++)
+        {
+            client.ajax("mainForm:ajax", "action", "mainForm:ajax", "mainForm:out", true);
+            processLifecycleExecuteAndRender();
+
+            content = new String(((MockPrintWriter) response.getWriter()).content());
+            Assertions.assertTrue(content.contains("<update id=\"mainForm:out\">"), content);
+            Assertions.assertFalse(content.contains("jakarta.faces.Resource"), content);
+            Assertions.assertFalse(content.contains("onloadScript successfully executed"), content);
+
+            List<UIComponent> bodyResources = facesContext.getViewRoot().getComponentResources(facesContext, "body");
+            Assertions.assertEquals(1, bodyResources.stream().filter(OnloadScript.class::isInstance).count());
+        }
 
         endRequest();
     }
