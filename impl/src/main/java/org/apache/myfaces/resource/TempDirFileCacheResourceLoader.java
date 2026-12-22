@@ -258,7 +258,7 @@ public class TempDirFileCacheResourceLoader extends ResourceLoaderWrapper
         target.delete();  // remove any existing file
 
         InputStream inputStream = null;
-        FileOutputStream fileOutputStream;
+        FileOutputStream fileOutputStream = null;
         try
         {
             /*
@@ -293,6 +293,17 @@ public class TempDirFileCacheResourceLoader extends ResourceLoaderWrapper
                 try
                 {
                     inputStream.close();
+                }
+                catch (IOException e)
+                {
+                    // Ignore
+                }
+            }
+            if (fileOutputStream != null)
+            {
+                try
+                {
+                    fileOutputStream.close();
                 }
                 catch (IOException e)
                 {
@@ -357,3 +368,4 @@ public class TempDirFileCacheResourceLoader extends ResourceLoaderWrapper
         return delegate;
     }
 }
+
