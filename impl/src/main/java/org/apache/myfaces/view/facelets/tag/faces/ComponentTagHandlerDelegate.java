@@ -217,7 +217,11 @@ public class ComponentTagHandlerDelegate extends TagHandlerDelegate
         //Used to preserve the original parent. Note when the view is being refreshed, the real parent could be
         //another component.
         UIComponent oldParent = parent;
-        
+
+        // True if the component is not a known relocatable resource, but it relocated itself as a
+        // component resource (for example calling UIViewRoot.addComponentResource() on PostAddToViewEvent).
+        boolean selfRelocated = false;
+
         if (mctx.isRefreshingSection())
         {
             if (_relocatableResourceHandler != null)
@@ -233,6 +237,16 @@ public class ComponentTagHandlerDelegate extends TagHandlerDelegate
                 else
                 {
                     c = ComponentSupport.findChildInChildrenByTagId(parent, id);
+                }
+
+                // MYFACES-4378 The component could have been relocated by itself to a component resource
+                // container, so it must be looked up there too. Otherwise a new instance is created on every
+                // refresh, which loses its state and is rendered as a new dynamic resource on ajax requests.
+                if (c == null && mctx.isRefreshingTransientBuild())
+                {
+                    c = ComponentSupport.findChildInComponentResourceFacetsByTagId(
+                            ComponentSupport.getViewRoot(ctx, parent), id);
+                    selfRelocated = c != null;
                 }
             }
         }
@@ -265,7 +279,7 @@ public class ComponentTagHandlerDelegate extends TagHandlerDelegate
             // so at this point it is unknown if the component was relocated or not.
             mctx.markForDeletion(c);
 
-            if (_relocatableResourceHandler != null)
+            if (_relocatableResourceHandler != null || selfRelocated)
             {
                 mctx.markRelocatableResourceForDeletion(c);
             }
@@ -371,7 +385,8 @@ public class ComponentTagHandlerDelegate extends TagHandlerDelegate
             if (mctx.isRefreshingSection())
             {
                 facesContext.setProcessingEvents(false);
-                if (_relocatableResourceHandler != null && parent != null && !parent.equals(c.getParent()))
+                if ((_relocatableResourceHandler != null || selfRelocated)
+                        && parent != null && !parent.equals(c.getParent()))
                 {
                     // Replace parent with the relocated parent.
                     parent = c.getParent();
