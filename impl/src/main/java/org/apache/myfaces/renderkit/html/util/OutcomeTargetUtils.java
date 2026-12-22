@@ -38,7 +38,7 @@ import jakarta.faces.flow.FlowHandler;
 import jakarta.faces.lifecycle.ClientWindow;
 import org.apache.myfaces.core.api.shared.ComponentUtils;
 import org.apache.myfaces.renderkit.RendererUtils;
-import org.apache.myfaces.util.NavigationUtils;
+import org.apache.myfaces.core.api.shared.NavigationUtils;
 
 /**
  * Utility methods for OutcomeTarget components.

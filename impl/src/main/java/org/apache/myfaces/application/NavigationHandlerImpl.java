@@ -72,7 +72,7 @@ import org.apache.myfaces.util.lang.HashMapUtils;
 import org.apache.myfaces.util.lang.StringUtils;
 import org.apache.myfaces.util.lang.FilenameUtils;
 import org.apache.myfaces.component.visit.MyFacesVisitHints;
-import org.apache.myfaces.util.NavigationUtils;
+import org.apache.myfaces.core.api.shared.NavigationUtils;
 import org.apache.myfaces.view.facelets.ViewPoolProcessor;
 import org.apache.myfaces.view.facelets.tag.faces.PreDisposeViewEvent;
 
@@ -1169,7 +1169,7 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
                         // The query string of an outcome is plain text. NavigationCase parameters are
                         // evaluated as EL when the URL is built, so a value holding an expression
                         // is not passed on (same as other implementations).
-                        if (paramValue.contains("#{") || paramValue.contains("${"))
+                        if (NavigationUtils.containsExpression(paramValue))
                         {
                             if (log.isLoggable(Level.WARNING))
                             {
@@ -1538,7 +1538,7 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
         }
     }
     
-    private Set<NavigationCase> convertNavigationCasesToAPI(NavigationRule rule)
+    public static Set<NavigationCase> convertNavigationCasesToAPI(NavigationRule rule)
     {
         Collection<? extends org.apache.myfaces.config.element.NavigationCase> configCases = rule.getNavigationCases();
         Set<NavigationCase> apiCases = new HashSet<>(configCases.size());
