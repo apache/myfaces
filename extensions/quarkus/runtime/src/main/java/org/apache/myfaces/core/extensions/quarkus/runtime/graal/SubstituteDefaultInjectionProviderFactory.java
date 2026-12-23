@@ -20,9 +20,9 @@ package org.apache.myfaces.core.extensions.quarkus.runtime.graal;
 
 import jakarta.faces.context.ExternalContext;
 
+import org.apache.myfaces.core.extensions.quarkus.runtime.spi.QuarkusInjectionProvider;
 import org.apache.myfaces.spi.InjectionProvider;
 import org.apache.myfaces.spi.impl.DefaultInjectionProviderFactory;
-import org.apache.myfaces.spi.impl.NoInjectionAnnotationInjectionProvider;
 
 import com.oracle.svm.core.annotate.Substitute;
 import com.oracle.svm.core.annotate.TargetClass;
@@ -38,7 +38,7 @@ public final class SubstituteDefaultInjectionProviderFactory
     @Substitute
     private InjectionProvider resolveFallbackInjectionProvider(ExternalContext externalContext)
     {
-        return new NoInjectionAnnotationInjectionProvider();
+        return new QuarkusInjectionProvider();
     }
 
 }
