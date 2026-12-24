@@ -527,6 +527,7 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
         String viewId = facesContext.getViewRoot() != null ? facesContext.getViewRoot().getViewId() : null;
         NavigationCase navigationCase = getNavigationCommandFromGlobalNavigationCases(
                 facesContext, viewId, navigationContext, fromAction, outcome);
+        boolean enterFlow = false;
         if (outcome != null && navigationCase == null)
         {
             FlowHandler flowHandler = facesContext.getApplication().getFlowHandler();
@@ -796,12 +797,14 @@ public class NavigationHandlerImpl extends ConfigurableNavigationHandler
                     navigationCase = getOutcomeNavigationCase (facesContext, actionToGo, outcomeToGo);
                 }
             }
-            if (startFlowId != null)
+            enterFlow = startFlowId != null;
+            if (enterFlow && navigationCase != null)
             {
                 navigationCase = new FlowNavigationCase(navigationCase, startFlowId, startFlowDocumentId);
             }
         }
-        if (outcome != null && navigationCase == null)
+        // if the start node of a flow can't be resolved, the outcome must not be handled as view instead
+        if (outcome != null && navigationCase == null && !enterFlow)
         {
             //if outcome is null, we don't check outcome based nav cases
             //otherwise, if navgiationCase is still null, check outcome-based nav cases

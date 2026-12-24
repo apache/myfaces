@@ -664,6 +664,11 @@ public class DefaultFacesConfigurationProvider extends FacesConfigurationProvide
 
             String flowName = systemId.substring(systemId.lastIndexOf('/')+1, systemId.lastIndexOf("-flow.xml"));
             String startNodePath = systemId.substring(0, systemId.lastIndexOf('/') + 1) + flowName + ".xhtml";
+            if (startNodePath.startsWith("/WEB-INF/"))
+            {
+                // the definition may be located in /WEB-INF/<flowName>/, but the views are always in /<flowName>/
+                startNodePath = startNodePath.substring("/WEB-INF".length());
+            }
 
             int c = pbstream.read();
             if (c != -1)
