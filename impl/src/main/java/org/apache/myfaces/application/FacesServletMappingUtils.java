@@ -384,8 +384,15 @@ public class FacesServletMappingUtils
 
         return null;
     }
-    
-    
+
+    /**
+     * Returns an extension mapping of the FacesServlet or, if there is none, a prefix mapping.
+     * The extension mapping is preferred independent of the order of the mappings, as the order in which
+     * {@link ServletRegistration#getMappings()} returns them depends on the container.
+     *
+     * @param facesContext the current FacesContext
+     * @return the mapping or null, if the FacesServlet has neither an extension nor a prefix mapping
+     */
     public static FacesServletMapping getGenericPrefixOrSuffixMapping(FacesContext facesContext)
     {
         if (!ExternalContextUtils.isPortlet(facesContext.getExternalContext()))
@@ -397,6 +404,7 @@ public class FacesServletMappingUtils
                         getFacesServletRegistration(facesContext, servletContext);
                 if (facesServletRegistration != null)
                 {
+                    String prefixMapping = null;
                     for (String mapping : facesServletRegistration.getMappings())
                     {
                         if (isExtensionMapping(mapping))
@@ -404,11 +412,15 @@ public class FacesServletMappingUtils
                             String extension = extractExtension(mapping);
                             return FacesServletMapping.createExtensionMapping(extension);
                         }
-                        else if (isPrefixMapping(mapping))
+                        else if (prefixMapping == null && isPrefixMapping(mapping))
                         {
-                            String prefix = extractPrefix(mapping);
-                            return FacesServletMapping.createPrefixMapping(prefix);
+                            prefixMapping = mapping;
                         }
+                    }
+
+                    if (prefixMapping != null)
+                    {
+                        return FacesServletMapping.createPrefixMapping(extractPrefix(prefixMapping));
                     }
                 }
             }
