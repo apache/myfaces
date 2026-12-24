@@ -87,6 +87,7 @@ import jakarta.faces.view.ViewDeclarationLanguage;
 import jakarta.faces.view.ViewMetadata;
 import jakarta.faces.view.facelets.Facelet;
 import jakarta.faces.view.facelets.FaceletContext;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.myfaces.application.StateManagerImpl;
 
@@ -2244,6 +2245,8 @@ public class FaceletViewDeclarationLanguage extends FaceletViewDeclarationLangua
     protected void handleRenderException(FacesContext context, Exception e)
             throws IOException, ELException, FacesException
     {
+        discardRenderedOutput(context.getExternalContext());
+
         // rethrow the Exception to be handled by the ExceptionHandler
         if (e instanceof RuntimeException)
         {
@@ -2256,6 +2259,25 @@ public class FaceletViewDeclarationLanguage extends FaceletViewDeclarationLangua
         else
         {
             throw new FacesException(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Discards the output of a partially rendered view, as containers like Tomcat only write their error page if the
+     * response has no content yet. In contrast to {@link ExternalContext#responseReset()}, the headers and cookies
+     * which are already set are kept.
+     */
+    private void discardRenderedOutput(ExternalContext externalContext)
+    {
+        if (externalContext.isResponseCommitted())
+        {
+            return;
+        }
+
+        Object response = externalContext.getResponse();
+        if (response instanceof ServletResponse)
+        {
+            ((ServletResponse) response).resetBuffer();
         }
     }
 
