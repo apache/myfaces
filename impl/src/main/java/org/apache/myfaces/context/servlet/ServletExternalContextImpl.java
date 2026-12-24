@@ -1091,7 +1091,7 @@ public final class ServletExternalContextImpl extends ServletExternalContextImpl
      * {@link jakarta.faces.context.ExternalContext#responseReset()} would therefore silently route everything
      * rendered afterwards, such as an error page, into a buffer which is never drained.
      */
-    static final class ResettableBufferedWriter extends Writer
+    public static final class ResettableBufferedWriter extends Writer
     {
         private static final int BUFFER_SIZE = 8192;
 
@@ -1170,7 +1170,7 @@ public final class ServletExternalContextImpl extends ServletExternalContextImpl
          * Discards the buffered chars without writing them, mirroring {@link ServletResponse#reset()} which clears the
          * container buffer.
          */
-        void reset()
+        public void reset()
         {
             count = 0;
         }
