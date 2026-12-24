@@ -106,6 +106,8 @@
                         <!-- This file probably needs a license, but I don't know if it's safe to put it in there -->
                         <exclude>src/test/resources/org/apache/myfaces/context/nestedScriptCDATA.xml</exclude>
                         <exclude>src/test/resources/META-INF/openwebbeans/openwebbeans.properties</exclude>
+                        <!-- must be empty, tests an implicitly derived flow definition -->
+                        <exclude>src/test/resources/org/apache/myfaces/application/flow/webinf/WEB-INF/flowB/flowB-flow.xml</exclude>
                     </excludes>
                 </configuration>
             </plugin>
