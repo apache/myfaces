@@ -19,6 +19,7 @@
 package jakarta.faces.webapp;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -162,7 +163,7 @@ public final class FacesServlet implements Servlet
         // if it is a prefix mapping ...
         
         /*
-         * This method must respond to requests that start with the following strings by invoking the sendError 
+         * This method must respond to requests that contain the following strings by invoking the sendError 
          * method on the response argument (cast to HttpServletResponse), passing the code 
          * HttpServletResponse.SC_NOT_FOUND as the argument.
          * 
@@ -171,7 +172,7 @@ public final class FacesServlet implements Servlet
          *       /META-INF/
          *       /META-INF
          */
-        if (pathInfo != null && (pathInfo.startsWith("/WEB-INF") || pathInfo.startsWith("/META-INF")))
+        if (containsProtectedDirectory(pathInfo))
         {
             StringBuilder buffer = new StringBuilder();
 
@@ -264,6 +265,18 @@ public final class FacesServlet implements Servlet
         {
             log.finest("service end");
         }
+    }
+
+    private boolean containsProtectedDirectory(String pathInfo)
+    {
+        if (pathInfo == null)
+        {
+            return false;
+        }
+
+        // the file system might be case insensitive
+        String upperCasePathInfo = pathInfo.toUpperCase(Locale.ROOT);
+        return upperCasePathInfo.contains("/WEB-INF") || upperCasePathInfo.contains("/META-INF");
     }
 
     private FacesContext prepareFacesContext(ServletRequest request, ServletResponse response)
