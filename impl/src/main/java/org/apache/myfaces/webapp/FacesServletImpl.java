@@ -36,6 +36,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.Locale;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -102,7 +103,7 @@ public class FacesServletImpl implements Servlet
         // if it is a prefix mapping ...
         
         /*
-         * This method must respond to requests that start with the following strings by invoking the sendError 
+         * This method must respond to requests that contain the following strings by invoking the sendError 
          * method on the response argument (cast to HttpServletResponse), passing the code 
          * HttpServletResponse.SC_NOT_FOUND as the argument.
          * 
@@ -111,7 +112,7 @@ public class FacesServletImpl implements Servlet
          *       /META-INF/
          *       /META-INF
          */
-        if (pathInfo != null && (pathInfo.startsWith("/WEB-INF") || pathInfo.startsWith("/META-INF")))
+        if (containsProtectedDirectory(pathInfo))
         {
             StringBuilder buffer = new StringBuilder();
 
@@ -129,6 +130,14 @@ public class FacesServletImpl implements Servlet
             return;
         }
         
+        // The container matched its security constraints against the requested path. As deriving the viewId removes the
+        // prefix mapping, a repeated one (e.g. /faces/faces/view.xhtml) would bypass them.
+        if (isPrefixMappingRepeated(httpRequest.getServletPath(), pathInfo))
+        {
+            ((HttpServletResponse)response).sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
         // If none of the cases described above in the specification for this method apply to the servicing of this 
         // request, the following action must be taken to service the request:
         if (LOG.isLoggable(Level.FINEST))
@@ -228,6 +237,34 @@ public class FacesServletImpl implements Servlet
         String appLifecycleId = servletConfig.getServletContext().getInitParameter(FacesServlet.LIFECYCLE_ID_ATTR);
         appLifecycleId = serLifecycleId == null ? appLifecycleId : serLifecycleId;
         return appLifecycleId != null ? appLifecycleId : LifecycleFactory.DEFAULT_LIFECYCLE;
+    }
+
+    private boolean containsProtectedDirectory(String pathInfo)
+    {
+        if (pathInfo == null)
+        {
+            return false;
+        }
+
+        // the file system might be case insensitive
+        String upperCasePathInfo = pathInfo.toUpperCase(Locale.ROOT);
+        return upperCasePathInfo.contains("/WEB-INF") || upperCasePathInfo.contains("/META-INF");
+    }
+
+    private boolean isPrefixMappingRepeated(String servletPath, String pathInfo)
+    {
+        if (pathInfo == null || servletPath == null || servletPath.isEmpty())
+        {
+            return false;
+        }
+
+        // containers may retain empty segments, which are skipped when the viewId is derived
+        int start = 0;
+        while (pathInfo.startsWith("//", start))
+        {
+            start++;
+        }
+        return pathInfo.startsWith(servletPath + '/', start);
     }
 
     private FacesContext prepareFacesContext(ServletRequest request, ServletResponse response)

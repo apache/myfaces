@@ -342,9 +342,9 @@ public class ViewIdSupport
 
     /**
      * Return the normalized viewId according to the algorithm specified in 7.5.2 
-     * by stripping off any number of occurrences of the prefix mapping from the viewId.
+     * by stripping off the prefix mapping from the viewId once.
      * <p>
-     * For example, both /faces/view.xhtml and /faces/faces/faces/view.xhtml would both return view.xhtml
+     * For example, /faces/view.xhtml would return /view.xhtml
      * </p>
      */
     protected String handlePrefixMapping(String viewId, String prefix)
@@ -353,39 +353,27 @@ public class ViewIdSupport
         // normalize the viewId according to the following
         // algorithm, or its semantic equivalent, and return it.
                
-        // Remove any number of occurrences of the prefix mapping from the viewId. 
-        // For example, if the incoming value was /faces/faces/faces/view.xhtml 
-        // the result would be simply view.xhtml.
-        
-        if (StringUtils.isBlank(prefix))
+        // Remove the prefix mapping from the viewId.
+        // For example, if the incoming value was /faces/view.xhtml the result would be /view.xhtml.
+        String uri = removeLeadingDoubleSlashes(viewId);
+
+        // prefix can be an empty string (Spring environment)
+        // need to make sure its really /faces/* and not /facesPage.xhtml
+        if (!StringUtils.isBlank(prefix) && uri.startsWith(prefix + '/'))
         {
-            // if prefix is an empty string (Spring environment), we let it be "//"
-            // in order to prevent an infinite loop in uri.startsWith(-emptyString-).
-            // Furthermore a prefix of "//" is just another double slash prevention.
-            prefix = "//";
-        }
-        else
-        {
-            // need to make sure its really /faces/* and not /facesPage.xhtml
-            prefix = prefix + '/'; 
-        }
-        
-        String uri = viewId;
-        while (uri.startsWith(prefix) || uri.startsWith("//")) 
-        {
-            if (uri.startsWith(prefix))
-            {
-                // cut off only /faces, leave the trailing '/' char for the next iteration
-                uri = uri.substring(prefix.length() - 1);
-            }
-            else
-            {
-                // uri starts with '//' --> cut off the leading slash, leaving
-                // the second slash to compare for the next iteration
-                uri = uri.substring(1);
-            }
+            // cut off only /faces, leave the trailing '/' char
+            uri = removeLeadingDoubleSlashes(uri.substring(prefix.length()));
         }
 
+        return uri;
+    }
+
+    private String removeLeadingDoubleSlashes(String uri)
+    {
+        while (uri.startsWith("//"))
+        {
+            uri = uri.substring(1);
+        }
         return uri;
     }
     

@@ -162,4 +162,23 @@ class ViewIdSupportTest extends AbstractFacesTestCase
         assertEquals("/view2.xhtml", derivedViewId);
     }
 
+    @Test
+    void prefixMappingIsRemovedOnce() throws Exception
+    {
+        request.setPathElements("/testwebapp", "/faces", "/view2.xhtml" , null);
+
+        assertEquals("/view2.xhtml", viewHandlerSupport.deriveLogicalViewId(facesContext, "/faces/view2.xhtml"));
+        assertEquals("/view2.xhtml", viewHandlerSupport.deriveLogicalViewId(facesContext, "//faces//view2.xhtml"));
+        assertEquals("/faces/view2.xhtml",
+                viewHandlerSupport.deriveLogicalViewId(facesContext, "/faces/faces/view2.xhtml"));
+    }
+
+    @Test
+    void prefixMappingIsRemovedAsPathSegmentOnly() throws Exception
+    {
+        request.setPathElements("/testwebapp", "/faces", "/facesview2.xhtml" , null);
+
+        assertEquals("/facesview2.xhtml",
+                viewHandlerSupport.deriveLogicalViewId(facesContext, "/facesview2.xhtml"));
+    }
 }
