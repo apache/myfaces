@@ -296,5 +296,39 @@ class CompositeComponentClientBehaviorTestCase extends AbstractFaceletTestCase
         String content = render(root);
         assertTrue(content.contains("myfaces.ab(this,event,&apos;action&apos;,&apos;form:cc:button&apos;,&apos;form:cc:button&apos;"));
     }
- 
+
+    /**
+     * The targets are found inside the composite component, also when it has the same id as the (first id of the)
+     * target.
+     */
+    @Test
+    void clientBehaviorIdClash() throws Exception
+    {
+        UIViewRoot root = facesContext.getViewRoot();
+        vdl.buildView(facesContext, root, "testClientBehaviorIdClash.xhtml");
+
+        assertActionBehavior(root, "byName:button:button");
+        assertActionBehavior(root, "inNamingContainer:container:container:button");
+        assertActionBehavior(root, "ownId:cc:button");
+    }
+
+    /**
+     * A nested composite component is not the target of its own client behavior, also when it has the same id.
+     */
+    @Test
+    void clientBehaviorNestedIdClash() throws Exception
+    {
+        UIViewRoot root = facesContext.getViewRoot();
+        vdl.buildView(facesContext, root, "testClientBehaviorNestedIdClash.xhtml");
+
+        UICommand button = (UICommand) root.findComponent("form:outer:click:button");
+        assertTrue(button.getClientBehaviors().isEmpty());
+    }
+
+    private static void assertActionBehavior(UIViewRoot root, String clientId)
+    {
+        UICommand button = (UICommand) root.findComponent(clientId);
+        assertNotNull(button.getClientBehaviors().get("action"), clientId);
+        assertEquals(1, button.getClientBehaviors().get("action").size(), clientId);
+    }
 }
