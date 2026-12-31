@@ -30,6 +30,7 @@ import jakarta.faces.context.FacesContext;
 import org.apache.myfaces.util.lang.ArrayUtils;
 import org.apache.myfaces.util.lang.StringUtils;
 import org.apache.myfaces.view.facelets.LocationAwareFacesException;
+import org.apache.myfaces.view.facelets.tag.faces.ComponentSupport;
 
 /**
  * @author Leonardo Uribe (latest modification by $Author$)
@@ -69,7 +70,7 @@ public class ClientBehaviorAttachedObjectTargetImpl implements ClientBehaviorAtt
             List<UIComponent> targetsList = new ArrayList<>(targetsArray.length);
             for (String target : targetsArray)
             {
-                UIComponent innerComponent = topLevelComponent.findComponent(target);
+                UIComponent innerComponent = findInnerComponent(facesContext, topLevelComponent, target);
                 
                 if (innerComponent != null)
                 {
@@ -102,7 +103,7 @@ public class ClientBehaviorAttachedObjectTargetImpl implements ClientBehaviorAtt
             String name = getName();
             if (name != null)
             {
-                UIComponent innerComponent = topLevelComponent.findComponent(getName());
+                UIComponent innerComponent = findInnerComponent(facesContext, topLevelComponent, name);
                 if (innerComponent != null)
                 {
                     if (innerComponent instanceof ClientBehaviorHolder ||
@@ -129,6 +130,22 @@ public class ClientBehaviorAttachedObjectTargetImpl implements ClientBehaviorAtt
         }
     }
     
+    /**
+     * findComponent returns the composite component itself when it has the target id and no component inside has it.
+     * The client behavior would then be retargeted to it endlessly, so in that case only search inside.
+     */
+    private static UIComponent findInnerComponent(FacesContext facesContext, UIComponent topLevelComponent,
+            String target)
+    {
+        if (target.equals(topLevelComponent.getId()))
+        {
+            return ComponentSupport.findComponentChildOrFacetFrom(facesContext,
+                    topLevelComponent.getFacet(UIComponent.COMPOSITE_FACET_NAME), target);
+        }
+
+        return topLevelComponent.findComponent(target);
+    }
+
     public String[] getTargets(FacesContext context)
     {
         if (_targets != null)
