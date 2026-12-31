@@ -18,32 +18,27 @@
  */
 package org.apache.myfaces.webapp;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-
 import jakarta.faces.FactoryFinder;
+import jakarta.faces.FacesException;
 import jakarta.faces.application.ApplicationFactory;
-import jakarta.faces.application.ResourceHandler;
 import jakarta.faces.context.FacesContext;
 import jakarta.faces.lifecycle.Lifecycle;
 import jakarta.faces.webapp.FacesServlet;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.apache.myfaces.test.base.junit.AbstractJsfTestCase;
+import org.apache.myfaces.test.base.junit4.AbstractJsfTestCase;
 import org.apache.myfaces.test.mock.MockFacesContext;
 import org.apache.myfaces.test.mock.MockFacesContextFactory;
 import org.apache.myfaces.test.mock.MockHttpServletResponse;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.apache.myfaces.test.mock.lifecycle.MockLifecycle;
+import org.apache.myfaces.test.mock.resource.MockResourceHandler;
+import org.junit.Assert;
+import org.junit.Test;
 
-class FacesServletTest extends AbstractJsfTestCase
+public class FacesServletTest extends AbstractJsfTestCase
 {
     private FacesServlet servlet;
-    private Lifecycle servletLifecycle;
+    private CountingLifecycle servletLifecycle;
 
     @Override
     protected void setFactories() throws Exception
@@ -54,22 +49,21 @@ class FacesServletTest extends AbstractJsfTestCase
     }
 
     @Override
-    @BeforeEach
     public void setUp() throws Exception
     {
         super.setUp();
 
-        servletLifecycle = mock(Lifecycle.class);
+        servletLifecycle = new CountingLifecycle();
         lifecycleFactory.addLifecycle("test", servletLifecycle);
         config.addInitParameter(FacesServlet.LIFECYCLE_ID_ATTR, "test");
-        application.setResourceHandler(mock(ResourceHandler.class));
+        application.setResourceHandler(new MockResourceHandler());
 
         servlet = new FacesServlet();
         servlet.init(config);
     }
 
     @Test
-    void protectedDirectoryIsNotFound() throws Exception
+    public void protectedDirectoryIsNotFound() throws Exception
     {
         assertNotFound("/faces", "/WEB-INF");
         assertNotFound("/faces", "/WEB-INF/view.xhtml");
@@ -81,7 +75,7 @@ class FacesServletTest extends AbstractJsfTestCase
     }
 
     @Test
-    void viewIsServed() throws Exception
+    public void viewIsServed() throws Exception
     {
         assertServed("/faces", "/view.xhtml");
         assertServed("/faces", "/facesadmin/view.xhtml");
@@ -89,14 +83,15 @@ class FacesServletTest extends AbstractJsfTestCase
     }
 
     @Test
-    void suffixMappingIsServed() throws Exception
+    public void suffixMappingIsServed() throws Exception
     {
         assertServed("/faces/view.xhtml", null);
     }
 
     private void service(String servletPath, String pathInfo) throws Exception
     {
-        clearInvocations(servletLifecycle);
+        servletLifecycle.executeCount = 0;
+        servletLifecycle.renderCount = 0;
         response = new MockHttpServletResponse();
         request.setPathElements("/testwebapp", servletPath, pathInfo, null);
 
@@ -107,17 +102,35 @@ class FacesServletTest extends AbstractJsfTestCase
     {
         service(servletPath, pathInfo);
 
-        assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
-        verify(servletLifecycle, never()).execute(any());
+        Assert.assertEquals(HttpServletResponse.SC_NOT_FOUND, response.getStatus());
+        Assert.assertEquals(0, servletLifecycle.executeCount);
     }
 
     private void assertServed(String servletPath, String pathInfo) throws Exception
     {
         service(servletPath, pathInfo);
 
-        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
-        verify(servletLifecycle).execute(any());
-        verify(servletLifecycle).render(any());
+        Assert.assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        Assert.assertEquals(1, servletLifecycle.executeCount);
+        Assert.assertEquals(1, servletLifecycle.renderCount);
+    }
+
+    public static class CountingLifecycle extends MockLifecycle
+    {
+        private int executeCount;
+        private int renderCount;
+
+        @Override
+        public void execute(FacesContext context) throws FacesException
+        {
+            executeCount++;
+        }
+
+        @Override
+        public void render(FacesContext context) throws FacesException
+        {
+            renderCount++;
+        }
     }
 
     public static class ApplicationAwareFacesContextFactory extends MockFacesContextFactory
