@@ -682,6 +682,20 @@ public class DefaultFacesConfigurationProvider extends FacesConfigurationProvide
         return configFilesList;
     }
     
+    /**
+     * Default start node of a flow: the view named after the flow, located in the directory of the flow.
+     * A flow defined in /WEB-INF/&lt;flowName&gt;/&lt;flowName&gt;-flow.xml has its views in /&lt;flowName&gt;/.
+     */
+    private static String getDefaultStartNodePath(String systemId, String flowName)
+    {
+        String dirPath = systemId.substring(0, systemId.lastIndexOf('/') + 1);
+        if (dirPath.startsWith("/WEB-INF/"))
+        {
+            dirPath = dirPath.substring("/WEB-INF".length());
+        }
+        return dirPath + flowName + ".xhtml";
+    }
+
     private FacesConfig parseFacesConfig(ExternalContext ectx, String systemId, URL url)
     {
         try
@@ -729,7 +743,7 @@ public class DefaultFacesConfigurationProvider extends FacesConfigurationProvide
                 // In this case the defining document id is implicit associated
                 flow.setDefiningDocumentId(systemId);
                 
-                String startNodePath = systemId.substring(0, systemId.lastIndexOf('/')+1)+flowName+".xhtml";
+                String startNodePath = getDefaultStartNodePath(systemId, flowName);
                 //URL startNodeUrl = ectx.getResource(startNodePath);
                 //if (startNodeUrl != null)
                 //{
@@ -765,8 +779,7 @@ public class DefaultFacesConfigurationProvider extends FacesConfigurationProvide
                     FacesFlowDefinitionImpl flow = (FacesFlowDefinitionImpl) definition;
                     if (flow.getStartNode() == null)
                     {
-                        String startNodePath = systemId.substring(0, 
-                            systemId.lastIndexOf('/')+1)+flowName+".xhtml";
+                        String startNodePath = getDefaultStartNodePath(systemId, flowName);
                         flow.setStartNode(startNodePath);
                     }
                 }

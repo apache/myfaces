@@ -799,7 +799,7 @@ public class NavigationHandlerImpl
                     navigationCase = getOutcomeNavigationCase (facesContext, actionToGo, outcomeToGo);
                 }
             }
-            if (startFlowId != null)
+            if (startFlowId != null && navigationCase != null)
             {
                 navigationCase = new FlowNavigationCase(navigationCase, startFlowId, startFlowDocumentId);
             }
